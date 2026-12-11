@@ -30,30 +30,14 @@ jobs:
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint"
 
-      - name: Find the site
-        id: site
-        run: |
-          if [[ -f app/package.json ]]; then
-            echo "directory=app" >> "$GITHUB_OUTPUT"
-          elif [[ -f package.json ]]; then
-            echo "directory=." >> "$GITHUB_OUTPUT"
-          else
-            echo "Workflow checks passed. The site build will run once app/package.json or package.json exists." >> "$GITHUB_STEP_SUMMARY"
-          fi
-
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        if: steps.site.outputs.directory != ''
         with:
           node-version: 24
 
-      - name: Check and build the site
-        if: steps.site.outputs.directory != ''
-        working-directory: ${{ steps.site.outputs.directory }}
+      - name: Set up pnpm
         run: |
           corepack enable pnpm
           corepack install --global pnpm@11.25.0
-          pnpm install --frozen-lockfile
-          pnpm run --if-present lint
-          pnpm run --if-present typecheck
-          pnpm run --if-present test
-          pnpm run build
+
+      - name: Check and build the site
+        run: bash scripts/build-pages.sh
