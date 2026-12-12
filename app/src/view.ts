@@ -1,3 +1,6 @@
+import { Lens } from "./lens";
+import { pose, doorOpen } from "./pose";
+import { bindCrowd } from "./crowd-mesh";
 import { bufferSize, type Resolution } from "./graphics";
 import { Software } from "./software";
 import { surface } from "./rain";
@@ -14,7 +17,7 @@ import {
   type Point,
   type Zone,
 } from "./map";
-function person(a: Kit, i: number) {
+function person(a: Kit, i: number, gpu: boolean) {
   let body = (i < 0 ? a.hero : a.rae).clone(),
     parts: Record<string, T.Object3D> = {};
   body.traverse((child) => {
@@ -32,7 +35,7 @@ function person(a: Kit, i: number) {
             ? [0xa65b3b, 0x723b27, 0xe9ad77][i % 3]
             : m === "coat"
               ? [
-                  0xefb36b, 0xa83648, 0x6c7aba, 0xfef1c1, 0x318ea2, 0xab357f,
+                  0x493932, 0x902c3b, 0x32426a, 0xf0cf99, 0x19575b, 0x703d56,
                   0x1d2c47,
                 ][i % 7]
               : i % 4
@@ -46,8 +49,9 @@ function person(a: Kit, i: number) {
     parts.bun.visible = i % 3 === 1;
     body.scale.set(0.92 + (i % 4) * 0.074, 0.94 + (i % 5) * 0.032, 1);
   }
-  patch(body, 0, 0, 1.35, 1.11, 0);
-  return { body, parts };
+  const outfit = i >= 0 && gpu ? bindCrowd(body) : undefined;
+  const contact = patch(body, 0, 0, 1.19, 1.02, 0, 0.87);
+  return { body, parts, outfit, contact };
 }
 export class View {
   scene = new T.Scene();
@@ -60,12 +64,13 @@ export class View {
   light = new T.PointLight(0xff1675, 130, 16);
   fill = new T.PointLight(0x45eaff, 80, 18);
   hemi = new T.HemisphereLight(0xbdeaff, 0xfbb6b4, 1.32);
+  drops: number[] = [];
   rain = new T.LineSegments(
     new T.BufferGeometry(),
     new T.LineBasicMaterial({
       color: 0xade4ff,
       transparent: true,
-      opacity: 0.31,
+      opacity: 0.21,
       depthWrite: false,
     }),
   );
@@ -75,8 +80,11 @@ export class View {
     new T.MeshBasicMaterial({ color: 0x78ffef }),
   );
   mirror: ReturnType<typeof surface>;
+  lastCount = 0;
   previousQuality?: boolean;
   previousZone?: Zone;
+  private lens = new Lens();
+  private arm = 0;
   blend = 0;
   resolution: Resolution = "auto";
   low = false;
@@ -111,7 +119,7 @@ export class View {
     this.key.shadow.normalBias = 0.025;
     this.scene.add(this.key.target);
     this.scene.add(this.key, this.light, this.fill, this.hemi);
-    let drops = [];
+    let drops = this.drops;
     for (let i = 0; i < 2600; i++) {
       let x = Math.random() * 36 - 18,
         y = Math.random() * 27,
@@ -183,7 +191,7 @@ export class View {
     let { zone, time, yaw } = g,
       port = zone === "port";
     if (!this.sets.has(zone)) {
-      let set = build(zone, this.a);
+      let set = build(zone, this.a, this.renderer instanceof Software);
       this.sets.set(zone, set);
       this.scene.add(set.s);
     }
@@ -198,30 +206,32 @@ export class View {
     );
     this.renderer.shadowMap.enabled = !this.low;
     this.mirror.visible = port && !this.low;
+    if (this.mirror.visible)
+      (this.mirror.material as T.ShaderMaterial).uniforms.seconds.value = time;
     this.key.position.set(p.x + 9, 14, p.z - 12);
     this.key.target.position.set(p.x, 0, p.z);
-    this.scene.background = new T.Color(port ? 0x343053 : 0x0a1028);
+    this.scene.background = new T.Color(port ? 0x1e2344 : 0x0a1028);
     this.scene.backgroundIntensity = 0.4;
     this.scene.environment = this.low ? null : this.a.env;
     this.scene.environmentIntensity = !g.power ? 0.08 : port ? 0.38 : 0.135;
     this.scene.fog = new T.FogExp2(
-      port ? 0x282139 : 0x0a1028,
+      port ? 0x22293f : 0x0a1028,
       port ? 0.014 : 0.027,
     );
     this.light.position.set(port ? -6 : -3, 2.9, port ? 1 : 0);
     this.light.intensity = port ? 56 + g.door * 65 : 90;
+    this.fill.position.set(port ? 6 : 3, 3, port ? -84 : -3);
     if (port && g.car) {
       const ahead = offset(p, 4, g.car.yaw);
-      this.fill.position.set(ahead.x, 1.05, ahead.z);
+      this.fill.position.set(ahead.x, 1.52, ahead.z);
     }
-    this.fill.position.set(port ? 6 : 3, 3, port ? -84 : -3);
     const lab = zone === "lab",
       dark = lab && !g.power,
       club = zone === "club",
       party = club && g.party > 0;
-    this.hemi.intensity = dark ? 0.22 : club ? 0.78 : port ? 0.63 : 1.75;
-    this.key.intensity = dark ? 0.24 : club ? 0.66 : port ? 1.05 : 1.38;
-    this.key.color.set(port ? 0xffb884 : lab ? 0x82eaff : 0xff88bf);
+    this.hemi.intensity = dark ? 0.22 : club ? 0.71 : port ? 0.49 : 1.35;
+    this.key.intensity = dark ? 0.24 : club ? 0.66 : port ? 0.81 : 1.38;
+    this.key.color.set(port ? 0xffd4ae : lab ? 0x82eaff : 0xff88bf);
     const edge = offset(p, 3.6, yaw);
     this.rim.position.set(
       edge.x + 2 * Math.cos(yaw),
@@ -255,7 +265,20 @@ export class View {
       );
     });
     this.rain.visible = port;
-    this.rain.position.set(p.x, -((time * 12) % 17), p.z);
+    // Pin rainfall to the neighborhood instead of moving the whole storm with the camera.
+    if (port) {
+      this.rain.position.set(p.x, 0, p.z);
+      const pos = this.rain.geometry.getAttribute("position");
+      const mod = (a: number, b: number) => a - b * Math.floor(a / b);
+      for (let i = 0; i < (this.low ? 1700 : pos.count); i += 2) {
+        const x = mod(this.drops[i * 3] - p.x - time * 1.3 + 18, 36) - 18;
+        const z = mod(this.drops[i * 3 + 2] - p.z + 18, 36) - 18;
+        const y = mod(this.drops[i * 3 + 1] - time * 12, 15);
+        pos.setXYZ(i, x, y, z);
+        pos.setXYZ(i + 1, x + 0.023, y + 0.19, z);
+      }
+      pos.needsUpdate = true;
+    }
     this.rain.geometry.setDrawRange(0, this.low ? 1700 : 5200);
     this.pulse.visible = false;
     const hit = g.people[g.selected];
@@ -271,114 +294,36 @@ export class View {
     }
     this.blend += (clamp(g.pace / 3) - this.blend) * Math.min(dt * 12, 1);
     while (this.actors.length < g.people.length + 1) {
-      let m = person(this.a, this.actors.length - 1);
+      let m = person(
+        this.a,
+        this.actors.length - 1,
+        !(this.renderer instanceof Software),
+      );
       this.scene.add(m.body);
       this.actors.push(m);
     }
-    this.actors.forEach(({ parts, body }, i) => {
+    this.actors.forEach(({ parts, body, outfit, contact }, i) => {
       const n = g.people[i - 1],
         q = i ? n : p;
       if (n && body.userData.guard !== n.guard) {
         body.userData.guard = n.guard;
-        body.traverse((m) => {
-          if (m instanceof T.Mesh && m.material.name === "coat") {
-            if (!m.userData.base) m.userData.base = m.material.color.getHex();
-            m.material.color.set(n.guard ? 0x15253c : m.userData.base);
-          }
-        });
+        if (outfit) outfit(n.guard);
+        else
+          body.traverse((m) => {
+            if (m instanceof T.Mesh && m.material.name === "coat") {
+              if (!m.userData.base) m.userData.base = m.material.color.getHex();
+              m.material.color.set(n.guard ? 0x15253c : m.userData.base);
+            }
+          });
       }
       body.visible =
         !!q &&
         (i
-          ? n.hp > 0 && dist(q, p) < (this.low ? 17 : 33)
+          ? n.hp > 0 && (n.guard || dist(q, p) < (this.low ? 17 : 33))
           : !g.car || g.exchange > 0);
       if (!body.visible) return;
-      const speed = i ? (n.moving ? 0.65 : 0) : this.blend,
-        phase = i ? time * 6 + i : g.stride,
-        swing = Math.sin(phase) * speed;
-      body.position.set(q.x, 0.014 + 0.035 * speed * Math.cos(phase * 2), q.z);
-      body.rotation.y = -(i ? n.yaw : g.heading);
-      const change = !i && Math.abs(g.exchange) > 0;
-      if (change) {
-        const c = g.cars[g.lastCar],
-          u = clamp(Math.abs(g.exchange) / 0.66),
-          t = g.car ? u : 1 - u;
-        let from = g.car ? g.exchangePoint : p;
-        let side = offset(c, 1.24 * g.side, c.yaw + Math.PI / 2);
-
-        const k = clamp((t - 0.63) / 0.37),
-          v = clamp(t / 0.63);
-        body.position.set(
-          T.MathUtils.lerp(c.x, side.x, v) + (from.x - side.x) * k,
-          -0.58 * (1 - v),
-          T.MathUtils.lerp(c.z, side.z, v) + (from.z - side.z) * k,
-        );
-        body.rotation.y = -c.yaw + g.side * Math.sin(t * Math.PI) * 1.18;
-        body.rotation.z = g.side * 0.26 * (1 - v);
-        body.visible = t > 0.28;
-      } else body.rotation.z = 0;
-      const dancing = i && n.state === "dancing",
-        idle = Math.sin(time * 2 + i);
-      if (dancing) body.position.y += 0.11 * Math.abs(Math.sin(time * 5 + i));
-      parts.torso.rotation.set(
-        -0.11 * speed -
-          (i && n.task === "folding"
-            ? 0.18 + 0.1 * idle
-            : !i && g.action > 0
-              ? 0.21
-              : 0),
-        0.13 * swing,
-        0.04 * Math.sin(time * 2 + i) + 0.03 * swing,
-      );
-      parts.head.rotation.y = i
-        ? 0.24 * Math.sin(time + i)
-        : clamp(angle(g.heading - g.yaw), -0.58, 0.58) - 0.09 * swing;
-      for (let j of [-1, 1]) {
-        parts["arm" + j].rotation.z = j * 0.1;
-        parts["hand" + j].rotation.x = 0.25 + 0.49 * speed;
-
-        // Two-link solution for a planted stance and a lifted recovery.
-        let u = (((phase / (Math.PI * 2) + (j === 1 ? 0 : 0.5)) % 1) + 1) % 1;
-        let stance = i ? 0.57 : 0.43,
-          running = !i && g.pace > 5;
-        let k = u < stance ? u / stance : (u - stance) / (1 - stance);
-        let fore =
-          (u < stance ? 0.5 - k : k - 0.5) *
-          speed *
-          (i ? 0.48 : running ? 1.08 : 0.9);
-        let lift =
-          u < stance
-            ? 0
-            : Math.sin(k * Math.PI) * speed * (running ? 0.36 : 0.235);
-        let down = 0.797 + body.position.y - lift;
-        let knee = Math.acos(
-          clamp(
-            (fore * fore + down * down - 0.39 ** 2 - 0.41 ** 2) /
-              (2 * 0.39 * 0.41),
-            -0.99,
-            0.999,
-          ),
-        );
-        parts["leg" + j].rotation.x = Math.atan2(fore, down) + knee * 0.51;
-        parts["calf" + j].rotation.x = -knee;
-        parts["arm" + j].rotation.x = -fore * 1.43;
-        if (change) {
-          parts["leg" + j].rotation.x = 0.84;
-          parts["calf" + j].rotation.x = -1.27;
-          parts["arm" + j].rotation.x = 0.83;
-        }
-        if (
-          (i && (dancing || n.state === "dazed")) ||
-          (i &&
-            (n.state === "engaging" ||
-              n.task === "folding" ||
-              n.task === "delivery")) ||
-          (!i && j > 0 && (g.action > 0 || g.effect > 0))
-        )
-          parts["arm" + j].rotation.x = dancing
-            ? 2.34 + 0.49 * idle
-            : 1.19 + 0.08 * idle;
-      }
+      pose(g, i, q, body, parts, this.blend, dt, mix);
+      contact.position.y = 0.026 - body.position.y;
     });
     this.autos.forEach((m, i) => {
       let car = i === 2 && g.stage === "ESCAPE" ? g.tail : g.cars[i];
@@ -394,10 +339,7 @@ export class View {
               clamp(car.speed / 8)
             : 0;
         for (let side of [-1, 1]) {
-          let open =
-            i === g.lastCar && side === g.side
-              ? Math.sin((Math.abs(g.exchange) / 0.66) * Math.PI)
-              : 0;
+          let open = i === g.lastCar && side === g.side ? doorOpen(g) : 0;
           m.getObjectByName("door" + side)!.rotation.y = side * open * 1.13;
         }
         for (let wheel of m.children)
@@ -405,30 +347,49 @@ export class View {
             wheel.rotation.x -= (car.speed * dt) / 0.36;
       }
     });
-    let boom = g.car ? 6.55 : port ? 3.37 : 3.04,
-      end = offset(p, -boom, yaw),
-      t = Math.max(0.025, ray(p, end, zone, 0.15) - 0.027);
-    let eye = offset(p, -boom * t, yaw),
-      at = offset(p, 2, yaw);
-    if (!g.car) {
-      let shoulder = offset(eye, 0.55, yaw + Math.PI / 2);
-      if (ray(p, shoulder, zone, 0.14) === 1) {
-        eye = shoulder;
-        at = offset(at, 0.55, yaw + Math.PI / 2);
+    // Follow the handoff between the walking and driving cameras. Shorten
+    // immediately on contact, but ease out again after passing a pillar.
+    const lerp = T.MathUtils.lerp;
+    const phase = T.MathUtils.smoothstep(g.exchange / g.exchangeDuration, 0, 1);
+    const seated = g.car ? 1 - phase : phase;
+    const from = g.car ? g.exchangePoint : g.cars[g.lastCar];
+    const focus = pt(lerp(p.x, from.x, phase), lerp(p.z, from.z, phase));
+    const boom = lerp(port ? 3.37 : 3.04, 6.55, seated);
+    const end = offset(focus, -boom, yaw);
+    const limit = Math.max(0.08, boom * ray(focus, end, zone, 0.16) - 0.09);
+    this.arm =
+      this.previousZone !== zone || !dt
+        ? limit
+        : Math.min(limit, lerp(this.arm, limit, 1 - Math.exp(-dt * 7)));
+    let eye = offset(focus, -this.arm, yaw),
+      at = offset(focus, 2, yaw);
+    const shoulder = 0.55 * (1 - seated);
+    if (shoulder > 0) {
+      const side = offset(eye, shoulder, yaw + Math.PI / 2);
+      if (ray(focus, side, zone, 0.14) === 1) {
+        eye = side;
+        at = offset(at, shoulder, yaw + Math.PI / 2);
       }
-      if (t < 0.25) this.actors[0].body.visible = false;
+      if (this.arm < 0.74) this.actors[0].body.visible = false;
     }
     if (this.shake && (g.hurt > 0.24 || (g.car && g.car.impact > 0.28)))
       eye.x += Math.sin(time * 58) * 0.058;
-    this.cam.fov = g.car ? 62 + Math.abs(g.car.speed) * 0.23 : 56;
+    this.cam.fov = lerp(56, 62 + Math.abs(g.car?.speed ?? 0) * 0.23, seated);
     this.cam.updateProjectionMatrix();
     this.cam.position.set(
       eye.x,
-      1.55 + boom * t * (g.car ? 0.32 : g.pitch),
+      1.55 +
+        this.arm * lerp(g.pitch, 0.32, seated) +
+        seated * Math.max(0, 3 - this.arm) * 0.52,
       eye.z,
     );
-    this.cam.lookAt(at.x, g.car ? 0.57 : 1.55 - g.pitch * 3.34, at.z);
-    if (this.low !== this.previousQuality || this.previousZone !== zone) {
+    this.cam.lookAt(at.x, lerp(1.55 - g.pitch * 3.34, 0.57, seated), at.z);
+    if (
+      this.low !== this.previousQuality ||
+      this.previousZone !== zone ||
+      this.actors.length !== this.lastCount
+    ) {
+      this.lastCount = this.actors.length;
       this.scene.traverse((obj) => {
         if (
           !(obj instanceof T.Mesh) ||
@@ -438,6 +399,7 @@ export class View {
           )
         )
           return;
+        if (!this.low && !obj.userData.expensive) return;
         if (!obj.userData.expensive) {
           const m = obj.material;
           obj.userData.expensive = m;
@@ -445,8 +407,14 @@ export class View {
             color: m.color,
             map: m.map,
             emissive: m.emissive,
+            vertexColors: m.vertexColors,
+            side: m.side,
+            transparent: m.transparent,
+            opacity: m.opacity,
+            alphaTest: m.alphaTest,
           });
           obj.userData.cheap.color = m.color;
+          obj.userData.cheap.name = m.name;
         }
         obj.material = this.low ? obj.userData.cheap : obj.userData.expensive;
       });
@@ -454,5 +422,8 @@ export class View {
       this.previousZone = zone;
     }
     this.renderer.render(this.scene, this.cam);
+    if (!this.low && this.renderer instanceof T.WebGLRenderer)
+      this.lens.draw(this.renderer);
+    else this.lens.release();
   }
 }

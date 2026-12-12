@@ -6,7 +6,24 @@
 
 Debian GNU/Linux 13.7 x86-64 cloud VM. lscpu reported AMD EPYC 9V45 96-Core Processor, five visible logical CPUs and a four-CPU quota. Memory cgroup limit 16 GiB. No /dev/dri. Node 24.22.3, npm 11.19.1. Browser tests used installed Debian Chromium 156.0.8078.79 and Playwright 1.66.0. The shared desktop Chrome instance had WebGL disabled and was also exercised by live keyboard control. Its exact version was not independently measured. No hardware inference from user-agent data.
 
-## Updated graphics pass
+## Mission guidance, movement and rendering revision
+
+Rebuilt with the pinned lockfile via the Pages build script. TypeScript and 27 Node tests passed, including collision, disabled-car recovery, lane coverage, pose, route and contextual help cases. Chromium automation passed with both choices of entry and dialogue. Scripted completion times were 148.93 s and 149.18 s with dialogue skipped. The second run after reload left the one-time payment unchanged. Help opened and returned to a badge puzzle, identified the power switch during the outage and restored three guards on club retry. The first screenshot review exposed a clipped canvas map. Fixed its height initialization and added a browser assertion. Also tested pointer release, missing assets, unavailable storage, WebGL fallback and renderer failure. This run used accelerated simulation and dev placements. The exact point at which the player previously got stuck is unknown. There was no new unassisted human playthrough.
+
+[Street • WebGL high, no HUD](qa/meridian-v3.jpg) · [Outage • Performance](qa/outage-v3.jpg) · [Club • Performance](qa/club-v3.jpg) · [Raw measurements](qa/render-v3.json)
+
+The street test uses Chromium SwiftShader on the CPU-only VM described above. It draws the same opening view at 2.1 seconds with a 1280 × 720 viewport and DPR 1, excludes gameplay and UI, discards five warmup frames and forces completion via a one-pixel readback. Small samples, especially the high maximum, are sensitive to other VM activity. Run `URL=http://127.0.0.1:3000 PREFIX=/tmp/scene node tests/scene-bench.mjs` against a local Vite dev server. Timings measure synchronous render cost and should not be compared with the animation-frame intervals below.
+
+| Street render | Buffer | Samples | Calls per frame | p50 ms | p95 ms |
+|---|---|---:|---:|---:|---:|
+| a79bbb7 Performance | 768 × 432 | 20 | 354 | 95.2 | 103.7 |
+| Revised Performance | 768 × 432 | 20 | 198 | 79.1 | 93.7 |
+| a79bbb7 high | 1280 × 720 | 8 | 931 | 554.8 | 695.6 |
+| Revised high | 1280 × 720 | 8 | 458 | 572.3 | 616.1 |
+
+Fewer draw calls did not translate into faster median rendering on high here. New shading and postprocessing have a pixel cost. The display test verified 1080p, 1440p and 4K buffers, switching back to Performance and seeking the 1080p trailer. The 4K software readout was 0.3 FPS. 30, 60 and 120 FPS remain unverified on hardware. The art is stylized. A short GPU-profiled street with a fully skinned character, captured locomotion and richer face and fabric materials is the next quality test. The 0.66-second vehicle transition can still look abrupt from behind.
+
+## Earlier graphics pass
 
 The new coupe was authored in Blender 4.3.2. Chromium with SwiftShader loaded the new driver and car and reported a 3840 × 2160 WebGL drawing buffer in a 1280 × 720 viewport. The settings test also checked 2560 × 1440, 1920 × 1080 and 768 × 432 buffers. Software 4K was below one frame per second during concurrent capture. Treat this as a functional check only. Frame limiter tests use virtual timestamps at 60, 120 and 144 Hz. No 4K throughput claim is supported. Re-profile on a physical GPU before setting defaults higher. Previous timing samples and screenshots below predate the new assets.
 

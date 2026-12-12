@@ -2,7 +2,7 @@ import { fresh, reward, type Save, type Check } from "./save.ts";
 import { actor, perceive, walk, type Person } from "./people.ts";
 import { route, ray, toward } from "./map.ts";
 import { tune } from "./data.ts";
-import { fits } from "./physics.ts";
+
 import {
   pt,
   dist,
@@ -14,7 +14,7 @@ import {
   type Zone,
   type Point,
 } from "./map.ts";
-import { Motion, vehicle, drive } from "./physics.ts";
+import { Motion, vehicle, drive, fits, occupied } from "./physics.ts";
 import { crowd, bump, copy } from "./people.ts";
 import { jobs, stages, manifest, type Line, type Stage } from "./data.ts";
 export class Game {
@@ -112,6 +112,7 @@ export class Game {
   selected = -1;
   exitTime = 0;
   lastStep = 0;
+  readonly exchangeDuration = 0.66;
   exchange = 0;
   earned = 0;
   side = 1;
@@ -125,6 +126,19 @@ export class Game {
   get enemies() {
     return this.people.filter((n) => n.guard && n.hp > 0);
   }
+  // The pursuer is solid only while it is present in this district.
+  private get traffic() {
+    return this.stage === "ESCAPE" ? [...this.cars, this.tail] : this.cars;
+  }
+  private get needSpare() {
+    return (
+      this.zone === "port" &&
+      !this.car &&
+      !this.cars[this.lastCar].health &&
+      this.stage === "ESCAPE" &&
+      this.gate < 5
+    );
+  }
   get goal(): Point {
     const p = this.p;
     switch (this.stage) {
@@ -133,7 +147,7 @@ export class Game {
       case "TRANSFER":
         return this.power ? P.desk : P.power;
       case "ESCAPE":
-        return this.gate === 0 && !this.car
+        return (this.gate === 0 || this.needSpare) && !this.car
           ? (this.cars
               .filter((c) => c.health)
               .sort((a, b) => dist(p, a) - dist(p, b))[0] ?? route[0])
@@ -149,9 +163,25 @@ export class Game {
     }
   }
   get job() {
-    if (this.stage === "BRIEFING") return "Get to the red coupe";
+    if (this.car && !this.car.health)
+      return this.exitSpot
+        ? "Car disabled • E to leave or R to retry"
+        : "Blocked exit • R to retry";
+    if (this.needSpare) return "Take the other car or R to retry";
+    if (this.stage === "BRIEFING")
+      return this.car ? "Reach Clean Data" : "Get to the red coupe";
     if (this.stage === "APPROACH" && this.car && dist(this.p, P.laundry) < 18)
       return "Brake near Clean Data • exit with E";
+    if (this.stage === "APPROACH" && !this.car && dist(this.p, P.laundry) < 10)
+      return "Walk to the Clean Data entrance • E";
+    if (this.stage === "REVEAL")
+      return this.lines.length
+        ? "Hear the team out • Space to advance"
+        : "Answer Ishan • E";
+    if (this.stage === "REWARD")
+      return this.lines.length
+        ? "Listen to Ishan • Space to advance"
+        : "Finish the mission • E";
     if (this.stage === "ENTRY")
       return this.zone === "lab"
         ? "Verify at the APEX console"
@@ -162,12 +192,16 @@ export class Game {
           ? "Restore power • far left"
           : "Signal lost"
         : this.progress >= 1
-          ? "Clear the server hall"
+          ? "Tag remaining security • red dots"
           : "Defend the transfer";
     if (this.stage === "ESCAPE" && this.gate === 0 && !this.car)
       return "Take the coupe or the teal spare";
     if (this.stage === "ESCAPE" && this.gate === 5 && this.memory)
       return "Break line of sight to enter the club";
+    if (this.stage === "ESCAPE" && this.gate === 5)
+      return this.car
+        ? "Brake at Meridian • E to get out"
+        : "Enter Meridian on foot • E";
     if (this.stage === "ESCAPE")
       return [
         "Take a car north to the service bend",
@@ -183,9 +217,39 @@ export class Game {
         : "Collect the case at the DJ booth";
     return jobs[stages.indexOf(this.stage)];
   }
+  private get nearestVehicle() {
+    let seat = -1,
+      distance = 3.5;
+    this.cars.forEach((car, i) => {
+      const d = dist(this.p, car);
+      if (car.health && d < distance && ray(this.p, car, "port") === 1) {
+        distance = d;
+        seat = i;
+      }
+    });
+    return seat;
+  }
+  private get exitSpot() {
+    const car = this.car;
+    if (!car) return;
+    const leftFirst = this.stage === "ESCAPE" && this.gate === 5;
+    for (const direction of leftFirst ? [-1, 1, 0, 2] : [1, -1, 0, 2]) {
+      const p = offset(
+        car,
+        direction % 2 ? 1.8 : 3,
+        car.yaw + (direction * Math.PI) / 2,
+      );
+      if (
+        clear(p, "port", 0.36) &&
+        !this.traffic.some((c) => occupied(p, c, 0.36))
+      ) {
+        return { p, side: direction === -1 ? -1 : 1 };
+      }
+    }
+  }
   get prompt() {
     let near = (q: Point, d = 2.5) => dist(this.p, q) < d;
-    if (this.failed || this.panel) return "";
+    if (this.failed || this.panel || this.exchange > 0) return "";
     if (this.stage === "REVEAL")
       return !this.lines.length ? "Talk to Ishan" : "";
     if (this.stage === "REWARD")
@@ -216,7 +280,10 @@ export class Game {
         return "Take cash & release backup";
       return "";
     }
-    if (this.car) return Math.abs(this.car.speed) < 3 ? "Exit vehicle" : "";
+    if (this.car)
+      return Math.abs(this.car.speed) < 3 && this.exitSpot
+        ? "Exit vehicle"
+        : "";
     if (
       this.stage === "ESCAPE" &&
       this.gate === 5 &&
@@ -232,7 +299,7 @@ export class Game {
       near(this.people[1], 1.45)
     )
       return "Help Jo with delivery";
-    return this.cars.some((c) => near(c, 3.5) && c.health) ? "Enter car" : "";
+    return this.nearestVehicle >= 0 ? "Enter car" : "";
   }
   checkpoint(check: Check) {
     this.save.check = check;
@@ -379,6 +446,7 @@ export class Game {
     let prompt = this.prompt;
     if (!prompt) return;
     this.action = 0.5;
+    this.error = "";
     this.sound("click");
     if (this.stage === "REVEAL") {
       this.panel = "trust";
@@ -428,26 +496,18 @@ export class Game {
       return;
     }
     if (this.car) {
-      for (let dir of this.stage === "ESCAPE" && this.gate === 5
-        ? [-1, 1, 0, 2]
-        : [1, -1, 0, 2]) {
-        let q = offset(
-          this.car,
-          dir === 0 || dir === 2 ? 3 : 1.8,
-          this.car.yaw + (dir * Math.PI) / 2,
-        );
-        if (clear(q, "port")) {
-          this.exchange = 0.66;
-          this.lastCar = this.seat;
-          this.side = dir === -1 ? -1 : 1;
-          this.car.speed = 0;
-          this.seat = -1;
-          this.p = q;
-          this.prev = q;
-          this.pace = 0;
-          return;
-        }
-      }
+      const spot = this.exitSpot;
+      if (!spot) return;
+      this.exchange = this.car.health ? this.exchangeDuration : 0;
+      this.lastCar = this.seat;
+      this.side = spot.side;
+      this.car.speed = 0;
+      this.heading = this.car.yaw;
+      this.seat = -1;
+      this.p = spot.p;
+      this.prev = copy(this.p);
+      this.pace = 0;
+      this.ttl = 0;
       return;
     }
     if (prompt === "Enter Clean Data") {
@@ -464,17 +524,24 @@ export class Game {
       this.note("Jo • Thanks, Rae. I’ll be at the bar tonight.");
       return;
     }
-    this.seat = this.cars.findIndex((c) => dist(c, this.p) < 3.5 && c.health);
+    this.seat = this.nearestVehicle;
     if (this.seat >= 0) {
       this.exchangePoint = copy(this.p);
       this.lastCar = this.seat;
       const c = this.cars[this.seat];
       this.side = Math.sin(toward(c, this.p) - c.yaw) > 0 ? 1 : -1;
+      const door = offset(c, 1.8, c.yaw + (this.side * Math.PI) / 2);
+      if (
+        !clear(door, "port", 0.36) ||
+        this.traffic.some((other) => occupied(door, other))
+      )
+        this.side = this.exitSpot?.side ?? this.side;
       this.p = copy(this.cars[this.seat]);
       this.prev = this.p;
-      this.yaw = this.cars[this.seat].yaw;
+      this.heading = this.yaw = c.yaw;
+      this.pace = 0;
       this.sound("motor");
-      this.exchange = 0.66;
+      this.exchange = this.exchangeDuration;
     }
   }
   updateMission(dt: number) {
@@ -515,19 +582,28 @@ export class Game {
         if (dist(c, this.p) < 24 && ray(c, this.p, "port") === 1) {
           this.memory = 4;
           this.track = copy(this.p);
-          if (dist(c, this.p) < 4 && this.hurt <= 0) {
+          if (dist(c, this.p) < (this.car ? 4.95 : 4) && this.hurt <= 0) {
             if (this.car) this.car.health = Math.max(0, this.car.health - 12);
             else this.hp -= 7;
             this.hurt = 1;
             this.sound("impact");
           }
         } else this.memory = Math.max(0, this.memory - dt);
-        c.yaw += angle(toward(c, this.track) - c.yaw) * dt * 3;
+        const yaw = c.yaw + angle(toward(c, this.track) - c.yaw) * dt * 3;
+        if (fits(c, yaw, this.cars)) c.yaw = yaw;
         c.speed = Math.min(dist(c, this.track) * 1.5, 10.5);
         const next = offset(c, c.speed * dt, c.yaw);
-        if (fits(next, c.yaw)) Object.assign(c, next);
+        if (fits(next, c.yaw, this.cars)) Object.assign(c, next);
+        else c.speed = 0;
       }
-      if (this.gate < 5 && dist(this.p, route[this.gate]) < 11) {
+      // Rectangular checkpoints cover the full road even when the driver
+      // cuts the inside corner instead of crossing the waypoint centre.
+      const checkpoint = route[this.gate];
+      if (
+        this.gate < 5 &&
+        Math.abs(this.p.x - checkpoint.x) < 11 &&
+        Math.abs(this.p.z - checkpoint.z) < 11
+      ) {
         this.gate++;
         this.sound("click");
         if (this.gate === 2) this.say("wrong");
@@ -536,7 +612,8 @@ export class Game {
     }
     if (this.car && !this.car.health) {
       this.car.speed = 0;
-      this.note("Car disabled • E to leave or R to retry");
+      this.exchange = 0;
+
       if (this.cars.every((c) => !c.health)) this.failed = "Both cars disabled";
     }
     if (this.hp <= 0) this.failed = "Rae went down";
@@ -695,7 +772,15 @@ export class Game {
     this.yaw += (key("ArrowRight") - key("ArrowLeft")) * dt * 2.5;
     this.prev = copy(this.p);
     if (this.car) {
-      drive(this.car, dt, this.car.health ? f : 0, x, !!key("Space"));
+      const ready = this.exchange === 0 && this.car.health > 0;
+      drive(
+        this.car,
+        dt,
+        ready ? f : 0,
+        ready ? x : 0,
+        !ready || !!key("Space"),
+        this.traffic,
+      );
       if (this.car.impact > 0.49) {
         this.sound("impact");
         this.noise = copy(this.p);
@@ -706,20 +791,12 @@ export class Game {
     } else {
       let speed = key("ShiftLeft") ? 7 : 4,
         dir = this.yaw + Math.atan2(x, f);
-      if (x || f) {
+      if ((x || f) && this.exchange <= this.exchangeDuration / 2) {
         this.heading += angle(dir - this.heading) * dt * 16;
         let q = offset(pt(0, 0), dt * speed, dir);
         const next = this.motion.walk(this.p, q.x, q.z);
         const blocked = (p: Point) =>
-          this.zone === "port" &&
-          this.cars.some((c) => {
-            const dx = p.x - c.x,
-              dz = p.z - c.z;
-            return (
-              Math.abs(dx * Math.cos(c.yaw) + dz * Math.sin(c.yaw)) < 1.2 &&
-              Math.abs(dx * Math.sin(c.yaw) - dz * Math.cos(c.yaw)) < 2.43
-            );
-          });
+          this.zone === "port" && this.traffic.some((c) => occupied(p, c));
         if (!blocked(next) || blocked(this.p)) this.p = next;
         else if (!blocked(pt(next.x, this.p.z))) this.p.x = next.x;
         else if (!blocked(pt(this.p.x, next.z))) this.p.z = next.z;

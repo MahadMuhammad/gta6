@@ -13,6 +13,7 @@ export function surface(road: T.MeshStandardMaterial) {
   const shader = mirror.material as T.ShaderMaterial;
   shader.uniforms.grain = { value: road.normalMap };
   shader.uniforms.wet = { value: road.roughnessMap };
+  shader.uniforms.seconds = { value: 0 };
   shader.transparent = true;
   shader.depthWrite = false;
   shader.vertexShader = `varying vec2 asphalt;
@@ -26,12 +27,29 @@ export function surface(road: T.MeshStandardMaterial) {
   shader.fragmentShader = `uniform sampler2D grain,wet,tDiffuse;
  varying vec2 asphalt;
  varying vec4 vUv;
+ uniform float seconds;
+ // Sparse expanding rain rings, anchored to the street in texture space.
+ vec2 ripple(vec2 uv){
+   vec2 cell=floor(uv);
+   vec3 seed=fract(vec3(cell.xyx)*vec3(.1031,.103,.0973));
+   seed+=dot(seed,seed.yzx+33.33);
+   seed=fract((seed.xxy+seed.yzz)*seed.zyx);
+   float t=fract(seed.z+seconds*.78);
+   vec2 local=fract(uv)-.5-(seed.xy-.5)*.46;
+   float r=length(local);
+   float ring=1.-smoothstep(.008,.044,abs(r-t*.34));
+   return local*ring*(1.-t)*(1.-smoothstep(.14,.26,r));
+ }
  void main(){
  vec2 jitter=texture2D(grain,asphalt).rg-.5;
  float mask=texture2D(wet,asphalt*.31).r;
- vec2 st=vUv.xy/vUv.w+jitter*vec2(.035,.17);
+ float pool=1.-smoothstep(.24,.66,mask+.08*texture2D(grain,asphalt*.57).r);
+ float nearWeight=1.-smoothstep(3.,16.,vUv.w);
+ vec2 distortion=jitter*mix(vec2(.042,.20),vec2(.009,.048),pool);
+ if(nearWeight>0.)distortion+=ripple(asphalt*10.)*nearWeight*vec2(.034,.13);
+ vec2 st=vUv.xy/vUv.w+distortion;
  vec3 reflected=texture2D(tDiffuse,st).rgb;
- gl_FragColor=vec4(min(vec3(1.4),reflected),clamp(.66-.62*mask,.14,.57));
+ gl_FragColor=vec4(min(vec3(1.4),reflected),clamp(.57-.52*mask+.23*pool+.09*(1.-nearWeight),.11,.66));
  #include <colorspace_fragment>
  }`;
   return mirror;

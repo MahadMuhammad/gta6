@@ -1,8 +1,11 @@
 import type { Game } from "./game";
 import type { View } from "./view";
 import { angle, dist, toward, clamp, places, ray, type Point } from "./map";
+import { radar } from "./radar";
+import { markers } from "./guidance";
 import { stages } from "./data";
 const hud = document.querySelector<HTMLElement>("#hud")!;
+let lastMarkup = "";
 const bar = (v: number) =>
   `<div class="bar"><b style="width:${clamp(v) * 100}%"></b></div>`;
 export function display(
@@ -20,8 +23,8 @@ export function display(
       x = right ? 95 : 5;
       y = 54;
     }
-    const symbol = x > 96 ? "❯" : x < 4 ? "❮" : "◇";
-    return `<div class="pin ${css}" style="left:${clamp(x, 6, 94)}%;top:${clamp(y, 25, 65)}%">${label}<b>${symbol}</b></div>`;
+    const symbol = x >= 95 ? "❯" : x <= 5 ? "❮" : "◇";
+    return `<div class="pin ${css}" style="left:${clamp(x, 6, 94).toFixed(1)}%;top:${clamp(y, 25, 65).toFixed(1)}%">${label}<b>${symbol}</b></div>`;
   };
   const line = g.lines[0],
     car = g.car,
@@ -39,31 +42,31 @@ export function display(
   if (g.stage === "HANDOFF" && g.exitTime) hint = "SPACE  Skip";
   if (g.lines.length && g.zone !== "port" && !g.combat)
     hint = "SPACE  Next line";
-  if (g.stage === "ESCAPE" && !g.chasing)
+  if (g.stage === "ESCAPE" && !g.chasing && !car)
     hint = "E  Enter a car    •    Reach the pier before the tail closes in";
-  let goal = g.goal;
-  let out = `<div class="mission"><small>NEON DEBT  /  ${String(stages.indexOf(g.stage)).padStart(2, "0")} • ${{ port: "Port Meridian", laundry: "Clean Data", lab: "Server hall", club: "Meridian Club" }[g.zone]}</small><span>${g.job}</span></div>
+  radar(g, guide);
+  const { goal, extra } = markers(g);
+  let out = `<div class="mission"><small>NEON DEBT  /  ${String(stages.indexOf(g.stage)).padStart(2, "0")} • ${{ port: "Port Meridian", laundry: "Clean Data", lab: "Server hall", club: "Meridian Club" }[g.zone]}<b class="help-hint">H HELP</b></small><span>${g.job}</span></div>
  <div class="health"><small>Rae Mercer  + ${Math.max(0, g.hp)}</small>${bar(g.hp / 100)}</div>
  <div class="guide">${hint}</div>`;
-  if (
-    guide &&
-    (!lab || g.alert > 0.9) &&
-    !g.panel &&
-    !["REVEAL", "REWARD"].includes(g.stage) &&
-    !(lab && g.power) &&
-    !g.exitTime
-  ) {
+  if (guide && goal)
     out += pin(
       goal,
-      (entry ? "BADGE • " : "") + Math.ceil(dist(g.p, goal)) + " m",
+      (entry
+        ? "BADGE • "
+        : lab
+          ? "POWER • "
+          : chase && g.gate < 5 && g.car
+            ? g.gate + 1 + "/5 • "
+            : "") +
+        Math.ceil(dist(g.p, goal)) +
+        " m",
       entry ? 1.65 : 2.26,
     );
-    if (entry) out += pin(places.loading, "LOADING", 1.65);
-    if (g.stage === "CLUB_ENCOUNTER" && !g.used)
-      out += pin(places.party, "PARTY MODE");
-  }
-
-  if (g.prompt) out += '<div class="prompt"><kbd>E</kbd>' + g.prompt + "</div>";
+  if (guide && extra)
+    out += pin(extra, entry ? "LOADING" : "PARTY MODE", entry ? 1.65 : 2.26);
+  const prompt = g.prompt;
+  if (prompt) out += '<div class="prompt"><kbd>E</kbd>' + prompt + "</div>";
   if (g.ttl > 0) out += '<div class="toast">' + g.toast + "</div>";
   if (line)
     out +=
@@ -95,10 +98,11 @@ export function display(
           g.enemies.length +
           " active") +
       "</div>";
+  const aim = g.combat ? g.target : null;
   for (let n of g.people) {
     if (!n.hp || ray(g.p, n, g.zone) < 1) continue;
     if (n.guard) {
-      let target = n === g.target;
+      let target = n === aim;
       out += pin(
         n,
         (n.state === "dazed"
@@ -139,5 +143,5 @@ export function display(
         )
         .join("\n") +
       "</div>";
-  hud.innerHTML = out;
+  if (lastMarkup !== out) hud.innerHTML = lastMarkup = out;
 }

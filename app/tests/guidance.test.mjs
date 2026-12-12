@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import R from "@dimforge/rapier3d-compat";
+import { Game } from "../src/game.ts";
+import { places, route, ray, pt } from "../src/map.ts";
+import { fresh } from "../src/save.ts";
+import { hintFor, markers } from "../src/guidance.ts";
+await R.init();
+function at(check) {
+  const g = new Game();
+  g.start({ ...fresh(), check });
+  return g;
+}
+test("guidance follows the active door, puzzle and terminal without advancing the mission", () => {
+  const g = at("ENTRY");
+  assert.equal(markers(g).extra, places.loading);
+  g.p = places.badge;
+  g.interact();
+  assert.match(hintFor(g), /Blue, White/);
+  assert.equal(g.answer, 0);
+  [0, 2, 1].forEach((i) => g.choose(i));
+  assert.equal(markers(g).goal, places.desk);
+  g.p = places.desk;
+  g.interact();
+  assert.match(hintFor(g), /sample/);
+  [1, 0, 2].forEach((i) => g.choose(i));
+  assert.match(hintFor(g), /ACTUAL_MODEL_WEIGHTS/);
+  assert.equal(g.stage, "ENTRY");
+});
+test("outage marker waits for cue, completed transfer still needs all guards", () => {
+  const g = at("TRANSFER");
+  g.progress = 0.49999;
+  g.updateMission(0.1);
+  assert.equal(markers(g).goal, undefined);
+  g.updateMission(1);
+  assert.match(hintFor(g), /50%/);
+  assert.equal(markers(g).goal, places.power);
+  g.p = places.power;
+  g.interact();
+  g.age = 30;
+  g.updateMission(23);
+  assert.match(hintFor(g), /Copy complete/);
+  assert.equal(g.stage, "TRANSFER");
+  assert.equal(markers(g).goal, undefined);
+});
+test("route starts at current gate, then explains pursuit and returning on foot", () => {
+  const g = at("ESCAPE");
+  assert.equal(markers(g).goal, g.cars[0]);
+  g.interact();
+  g.exchange = 0;
+  g.gate = 2;
+  assert.deepEqual(markers(g).trail, route.slice(2));
+  assert.match(hintFor(g), /3 \/ 5/);
+  g.gate = 5;
+  assert.match(hintFor(g), /four seconds/);
+  g.memory = 0;
+  assert.match(hintFor(g), /on foot|Walk/);
+  assert.equal(markers(g).goal, places.club);
+});
+test("club keeps the case locked and unmarked until hidden security clears", () => {
+  const g = at("CLUB_ENCOUNTER");
+  g.enemies[0].x = -4;
+  g.enemies[0].z = -7;
+  g.p = pt(-4, 7);
+  assert.ok(ray(g.p, g.enemies[0], "club") < 1);
+  assert.equal(markers(g).goal, undefined);
+  assert.equal(markers(g).extra, places.party);
+  g.p = places.cash;
+  assert.equal(g.prompt, "");
+  g.enemies.forEach((n) => (n.hp = 0));
+  assert.equal(markers(g).goal, places.cash);
+  assert.match(g.prompt, /cash/);
+});

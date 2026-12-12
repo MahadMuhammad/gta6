@@ -1,4 +1,13 @@
-import { windows, palmCrown } from "./street";
+import { dress } from "./interiors";
+import { streetLamps, palms, storefrontZ } from "./street-layout";
+import {
+  windows,
+  palmCrown,
+  StreetSigns,
+  boulevardBatches,
+  streetPools,
+  lanePaint,
+} from "./street";
 import * as T from "three";
 import { walls, type Zone } from "./map";
 import type { assets } from "./assets";
@@ -49,7 +58,7 @@ export function patch(
   parent.add(m);
   return m;
 }
-export function build(zone: Zone, a: Kit) {
+export function build(zone: Zone, a: Kit, software = false) {
   const s = new T.Group(),
     port = zone === "port",
     lab = zone === "lab",
@@ -76,6 +85,7 @@ export function build(zone: Zone, a: Kit) {
       .setPosition(x, y, z);
     batches.get(key)!.push(mat);
   }
+  const storeSigns = new StreetSigns();
   function sign(
     text: string,
     x: number,
@@ -87,7 +97,12 @@ export function build(zone: Zone, a: Kit) {
     rot = 0,
   ) {
     let map = texture(768, 192, (c) => {
-      c.font = '700 126px "Barlow Condensed"';
+      c.font =
+        text === "M E R I D I A N"
+          ? "112px Anton"
+          : text === "THE   PELICAN"
+            ? "italic 117px Georgia"
+            : '700 126px "Barlow Condensed"';
       c.textAlign = "center";
       c.textBaseline = "middle";
       c.shadowBlur = 23;
@@ -102,6 +117,10 @@ export function build(zone: Zone, a: Kit) {
       c.shadowBlur = 9;
       c.fillText(text, 384, 93, 730);
     });
+    if (port) {
+      storeSigns.add(map.image, x, y, z, w, h, rot);
+      return;
+    }
     let m = new T.Mesh(
       new T.PlaneGeometry(w, h),
       new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
@@ -125,7 +144,7 @@ export function build(zone: Zone, a: Kit) {
   const door = new T.Group();
   s.add(door);
   walls[zone].forEach(({ x, z, w, d, h }, i) => {
-    if (port && i === 1) return;
+    if (port && (i === 1 || i >= 5)) return;
     if (port) h = [8, 1, 6, 10, 9, 1.5][i];
     box(x, h / 2, z, w, h, d, i < 4 ? (club ? 0x201638 : slate) : ink);
   });
@@ -199,10 +218,7 @@ export function build(zone: Zone, a: Kit) {
     s.add(sp);
   }
   if (port) {
-    for (let z = -115; z < 12; z += 6)
-      box(0, 0.011, z, 0.12, 0.014, 3, 0xebc77e);
-    for (let k of [-1, 1])
-      box(k * 5.1, 0.012, -51, 0.064, 0.012, 126, 0xc7c7cc);
+    s.add(lanePaint(texture));
     const facade = texture(768, 1024, (c) => {
       c.fillStyle = "#121628";
       c.fillRect(0, 0, 768, 1024);
@@ -258,29 +274,40 @@ export function build(zone: Zone, a: Kit) {
         box(59.96, 1.09, z, 0.29, 0.12, 0.28, ice, true);
       }
     }
-    box(58, 1, -46, 4, 1.8, 2, 0xe84e1b);
+    box(58, 0.79, -46, 4, 1.58, 2, 0xbf5125);
+    box(58, 1.89, -46.94, 3.84, 0.67, 0.13, ink);
+    for (const x of [56.55, 59.45]) {
+      box(x, 2.1, -46.91, 0.09, 0.63, 0.09, slate);
+      box(x, 2.45, -46.91, 0.19, 0.17, 0.19, 0xff8e26, true);
+      glow(x, 2.48, -47.05, bright, 1.6, 0.68);
+    }
     for (let i = 0; i < 6; i++)
       box(
         56.15 + i * 0.65,
-        1,
+        0.78,
         -47.04,
         0.31,
-        1.65,
+        1.34,
         0.08,
         bright,
         true,
         0,
         -0.44,
       );
-    sign("ROAD CLOSED", 57.9, 2.22, -47.09, 4, 0.84, "orange", Math.PI);
+    sign("ROAD CLOSED", 58, 1.9, -47.06, 3.4, 0.84, "orange", Math.PI);
     const shops = windows(s, texture, rand);
     shops.pane(-1, 1, 7.47, 1, 3.08);
+    // Keep the tree mesh independent of the block and window seed.
+    let palmSeed = 19462;
     const crown = new T.InstancedMesh(
-      palmCrown(rand),
+      palmCrown(() => {
+        palmSeed = (palmSeed * 16807) % 2147483647;
+        return palmSeed / 2147483647;
+      }),
       new T.MeshLambertMaterial({ color: 0x26483e, side: T.DoubleSide }),
-      21,
+      palms.length,
     );
-    let palms = 0;
+    let palmIndex = 0;
     s.add(crown);
     const palm = (x: number, z: number, h: number) => {
       let shift = rand() * 0.96 - 0.48;
@@ -297,24 +324,43 @@ export function build(zone: Zone, a: Kit) {
           0x362a31,
         );
       crown.setMatrixAt(
-        palms++,
+        palmIndex++,
         new T.Matrix4()
           .makeRotationY(rand() * 6.28)
           .setPosition(x + shift, h, z),
       );
     };
-    for (let i = 0; i < 9; i++) palm(58, 22 - i * 17, 5 + rand() * 4);
+    for (const { x, z } of palms) {
+      palm(x, z, 5 + rand() * 3.9);
+      box(x, 0.027, z, 0.72, 0.035, 0.72, 0x232734);
+      for (const n of [-1, 1])
+        box(x + 0.325 * n, 0.05, z, 0.031, 0.045, 0.72, slate);
+    }
+    for (const { x: px, z: lz } of streetLamps) {
+      const dir = Math.sign(px);
+      box(px, 2.83, lz, 0.104, 5.66, 0.104, slate);
+      box(px, 0.44, lz, 0.22, 0.88, 0.217, navy);
+      box(px - dir * 0.66, 5.65, lz, 1.48, 0.082, 0.15, slate);
+      rod(px, 5.04, lz, -dir * 0.68, 0.61, 0, 0.047, slate);
+      box(dir * 4.1, 5.61, lz, 0.81, 0.16, 0.41, ink);
+      box(dir * 4.1, 5.5, lz, 0.65, 0.072, 0.33, bright, true);
+      glow(dir * 4.1, 5.41, lz, bright, 3, 0.72);
+      if (lz > -25) glow(dir * 4.1, 5.26, lz, bright, 6, 0.18);
+      patch(s, dir * 3.94, lz, 7, 10, 0xff9d54, 0.28);
+      patch(s, dir * 4.18, lz, 2.5, 4.5, 0xffddb3, 0.13);
+    }
+    // Pavement cut into slabs, with a shallow curb and storm drains.
+    const walk = a.concrete.clone();
+    for (const key of ["map", "roughnessMap", "normalMap"] as const) {
+      const t = walk[key]!.clone();
+      t.repeat.set(0.91, 39);
+      walk[key] = t;
+    }
+    const slabs = new T.PlaneGeometry(2.75, 126);
     for (let side of [-1, 1]) {
       const x = (distance: number) => side * distance,
         axis = (-side * Math.PI) / 2;
-      // Pavement cut into slabs, with a shallow curb and storm drains.
-      const walk = a.concrete.clone();
-      for (const key of ["map", "roughnessMap", "normalMap"] as const) {
-        const t = walk[key]!.clone();
-        t.repeat.set(0.91, 39);
-        walk[key] = t;
-      }
-      const pavement = new T.Mesh(new T.PlaneGeometry(2.75, 126), walk);
+      const pavement = new T.Mesh(slabs, walk);
       pavement.position.set(x(6.65), 0.019, -51);
       pavement.rotation.x = -Math.PI / 2;
       pavement.receiveShadow = true;
@@ -327,8 +373,6 @@ export function build(zone: Zone, a: Kit) {
         box(x(5), 0.025, z, 0.35, 0.015, 0.74, navy);
         for (let k = 0; k < 7; k++)
           box(x(5), 0.036, z + 0.1 * k - 0.3, 0.32, 0.012, 0.036, slate);
-        box(x(4.05), 0.018, z - 2, 2.08, 0.009, 0.067, 0xb3b0a2);
-        box(x(4.05), 0.018, z - 8, 2.08, 0.009, 0.067, 0xb3b0a2);
       }
       const beam = 0xf5c07b,
         bronze = 0x986441;
@@ -346,7 +390,6 @@ export function build(zone: Zone, a: Kit) {
               "CLEAN DATA",
               "POLAR",
               "AIR • WATER",
-              "PARKING",
             ]
           : [
               "M E R I D I A N",
@@ -362,8 +405,8 @@ export function build(zone: Zone, a: Kit) {
               "CAFE",
               "PORT   FERRY",
             ];
-      for (let i = 0; i < 12; i++) {
-        const z = 1 - i * 10.6,
+      for (let i = 0; i < (side < 0 ? 12 : 11); i++) {
+        const z = storefrontZ(i),
           h = 6 + Math.floor(rand() * 5) * 3;
         const clubFront = side < 0 && !i,
           laundry = side === 1 && i === 8;
@@ -450,6 +493,8 @@ export function build(zone: Zone, a: Kit) {
           for (let k of [-1, 1]) {
             box(x(7.59), 1.26, z + 0.042 * k, 0.08, 2.5, 0.075, navy);
             box(x(7.49), 1.19, z + 0.177 * k, 0.064, 0.46, 0.045, bronze);
+            for (const y of [1.03, 1.36])
+              box(x(7.58), y, z + 0.177 * k, 0.19, 0.028, 0.03, bronze);
           }
         }
         const canopy = clubFront
@@ -599,27 +644,33 @@ export function build(zone: Zone, a: Kit) {
           }
           patch(s, x(5.8), z, 8, 10, 0x31afef, 0.34);
         }
-        if ((i + (side > 0 ? 1 : 0)) % 2 === 0) {
-          const px = x(5.42),
-            lz = z - (side === 1 ? 2.85 : 4.74);
-          box(px, 2.83, lz, 0.104, 5.66, 0.104, slate);
-          box(px, 0.44, lz, 0.22, 0.88, 0.217, navy);
-          box(px, 5.65, lz, 2.84, 0.082, 0.15, slate);
-          box(x(4.1), 5.61, lz, 0.81, 0.16, 0.41, ink);
-          box(x(4.1), 5.5, lz, 0.65, 0.072, 0.33, bright, true);
-          glow(x(4.1), 5.41, lz, bright, 3, 0.69);
-          patch(s, x(3.94), lz, 6, 9, 0xff9d54, 0.22);
-        }
-        if (i % 2 === 1)
-          palm(
-            x(i === 1 ? 6.39 : 5.65),
-            z + (i === 1 && side < 0 ? -7.4 : 2),
-            5 + rand() * 3,
-          );
         if (!shutter) patch(s, x(5.7), z, 6, 11, col, clubFront ? 0.44 : 0.17);
       }
     }
     shops.finish();
+    // Utility lines sag between buildings over the first junction. Festoon
+    // lights pick out the pedestrian crossing at the end of the avenue.
+    for (const [z, y] of [
+      [-13, 6.5],
+      [-39, 7.1],
+      [-72, 6.7],
+      [-106, 6.2],
+    ]) {
+      const fall = (n: number) => y - 0.95 * Math.sin((n * Math.PI) / 16);
+      for (let k = 0; k < 16; k++) {
+        rod(k - 8, fall(k), z, 1, fall(k + 1) - fall(k), 0.0, 0.028, ink);
+        if (k && z !== -39) {
+          box(k - 8, fall(k) - 0.082, z, 0.046, 0.163, 0.046, ink);
+          box(k - 8, fall(k) - 0.189, z, 0.071, 0.094, 0.071, bright, true);
+          if (z === -13 && k % 3 === 0)
+            glow(k - 8, fall(k) - 0.2, z, bright, 0.97, 0.37);
+        }
+      }
+    }
+    // A return at the final intersection closes the exposed back of the sheds.
+    box(7.86, 2.1, -112.64, 0.29, 4.2, 4.44, slate);
+    sign("PIER  04", 7.67, 2.68, -112.64, 4.21, 1.16, "#ffa031", -Math.PI / 2);
+
     for (let i = 0; i < 5; i++) {
       let x = 12 + i * 7;
       box(x, 1.9, -115.1, 6.6, 3.8, 0.3, slate);
@@ -640,14 +691,61 @@ export function build(zone: Zone, a: Kit) {
           1.14,
           i % 2 ? teal : 0x813846,
         );
-      box(44.27, 5.5, z, 0.16, 0.1, 9.97, i % 2 ? ice : pink, true);
+      box(44.27, 5.5, z, 0.23, 0.23, 9.97, navy);
+      box(44.41, 5.44, z, 0.09, 0.063, 3.2, i % 4 === 0 ? ice : bright, true);
+      if (i % 3 === 0) {
+        sign(
+          "BERTH   0" + (1 + i / 3),
+          44.31,
+          3.66,
+          z,
+          6.1,
+          1.46,
+          "#c56b31",
+          Math.PI / 2,
+        );
+        glow(44.84, 5.38, z, bright, 3, 0.56);
+      }
+      patch(s, 45.93, z, 5.36, 7.1, i % 4 === 0 ? ice : bright, 0.19);
     }
     for (let z of [9, -109])
       for (let i = 0; i < 13; i++)
         box(-5.45 + i * 0.9, 0.015, z, 0.43, 0.014, 2.1, 0xbab2a2);
 
-    sign("PIER   04     →", 1, 4, -130.52, 11, 2.6, "#00ffff");
+    // Weathered corrugated loading doors opposite the escape bend.
+    for (let i = 0; i < 8; i++) {
+      let x = -3 + i * 8.4;
+      box(x, 2.48, -130.95, 7.93, 4.96, 0.19, ink);
+      box(x - 3.83, 2.5, -130.74, 0.33, 5, 0.34, slate);
+      for (let y = 0.8; y < 5; y += 0.57)
+        box(x, y, -130.82, 7.38, 0.046, 0.17, slate);
+      box(x, 5.14, -130.71, 8.4, 0.19, 0.64, slate);
+      box(x, 5, -130.58, 1.48, 0.096, 0.12, bright, true);
+      glow(x, 4.85, -130.28, bright, 2.6, 0.45);
+      patch(s, x, -129.41, 6, 6, bright, 0.22);
+    }
+    box(1, 4, -130.69, 11, 2, 0.3, 0x152434);
+    box(1, 3, -130.52, 11, 0.061, 0.1, 0xff9146, true);
+    sign("PIER   04     →", 1, 4, -130.5, 11, 2.6, "#00ffff");
     box(-7.63, 1.31, 1, 0.22, 2.62, 3, pink, true);
+    // Recess the entrance and give the sliding panels a border and reveal.
+    for (const k of [-1, 1]) {
+      box(-7.11, 1.33, 1 + k * 1.49, 0.47, 2.65, 0.055, 0x986441);
+      box(-6.84, 1.33, 1 + k * 1.47, 0.059, 2.65, 0.028, pink, true);
+      for (let j = -2; j <= 2; j++)
+        box(
+          -6.2 + k * 0.53,
+          2.606,
+          1 + j * 0.55,
+          0.082,
+          0.042,
+          0.084,
+          bright,
+          true,
+        );
+    }
+    box(-7.13, 0.054, 1, 0.53, 0.11, 2.94, navy);
+    box(-6.87, 0.095, 1, 0.06, 0.04, 2.94, bright, true);
     for (let i of [-1, 1]) {
       let m = new T.Mesh(geo, new T.MeshStandardMaterial({ color: 0x551236 }));
       m.scale.set(0.15, 2.63, 1.49);
@@ -670,16 +768,16 @@ export function build(zone: Zone, a: Kit) {
       for (let i = -3; i <= 3; i++)
         for (let k of [-1, 1]) {
           box(8.56 * k, 1.12, i * 1.51, 1, 2.22, 1.45, 0xedebe3);
-          for (let h of [0.56, 1.62]) {
-            let m = new T.Mesh(
-              new T.CylinderGeometry(0.44, 0.44, 0.12, 24),
-              new T.MeshStandardMaterial({ color: teal, metalness: 0.68 }),
-            );
-            m.position.set(8 * k, h, i * 1.51);
-            m.rotation.z = Math.PI / 2;
-            s.add(m);
-            box(8 * k, h + 0.18, i * 1.51 + 0.54, 0.16, 0.14, 0.18, ice, true);
-          }
+          if (software)
+            for (const h of [0.56, 1.66]) {
+              const m = new T.Mesh(
+                new T.CylinderGeometry(0.44, 0.44, 0.12, 20),
+                new T.MeshStandardMaterial({ color: teal }),
+              );
+              m.position.set(8 * k, h, i * 1.51);
+              m.rotation.z = Math.PI / 2;
+              s.add(m);
+            }
         }
       for (let i = 0; i < 8; i++)
         box(0, 1.25 + i * 0.064, 0, 1.1, 0.062, 1, i % 2 ? 0xfdb686 : 0xaaddfa);
@@ -748,7 +846,7 @@ export function build(zone: Zone, a: Kit) {
           rod(1.6 * k + i * 0.2, 4.5, -13, 0, 0, 26, 0.1, slate);
       }
       box(0, 1.65, 4.43, 2.36, 0.91, 0.12, teal);
-      sign("APEX   /   01", 0, 1.68, 4.53, 2.29, 0.65, "#00ffff");
+      if (software) sign("APEX   /   01", 0, 1.68, 4.84, 2.29, 0.65, "#00ffff");
       box(-10, 1.7, -10, 1.38, 2.61, 1.22, 0xe2ab47);
       box(-8.9, 1.37, -10, 0.3, 1.21, 0.9, bright, true);
       sign("POWER", -9, 3.26, -10, 3, 0.83, "#ffaa00");
@@ -805,20 +903,26 @@ export function build(zone: Zone, a: Kit) {
         );
     }
   }
-  for (let [key, list] of batches) {
-    let inst = new T.InstancedMesh(
-      geo,
-      key >= 0x1000000
-        ? new T.MeshBasicMaterial({ color: key - 0x1000000 })
-        : new T.MeshStandardMaterial({ color: key }),
-      list.length,
-    );
-    if (key < 0x1000000) {
-      inst.castShadow = !port;
-      inst.receiveShadow = true;
+  if (!port && !software) dress(s, zone, texture, box, patch);
+  storeSigns.draw(s, texture);
+  if (port && !software) {
+    boulevardBatches(s, geo, batches);
+    streetPools(s, soft);
+  } else
+    for (let [key, list] of batches) {
+      let inst = new T.InstancedMesh(
+        geo,
+        key >= 0x1000000
+          ? new T.MeshBasicMaterial({ color: key - 0x1000000 })
+          : new T.MeshStandardMaterial({ color: key }),
+        list.length,
+      );
+      if (key < 0x1000000) {
+        inst.castShadow = !port;
+        inst.receiveShadow = true;
+      }
+      list.forEach((m, i) => inst.setMatrixAt(i, m));
+      s.add(inst);
     }
-    list.forEach((m, i) => inst.setMatrixAt(i, m));
-    s.add(inst);
-  }
   return { s, door, tubes };
 }

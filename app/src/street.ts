@@ -217,7 +217,7 @@ export function windows(s: T.Group, paint: Paint, rand: () => number) {
 export function palmCrown(rand: () => number) {
   const verts: number[] = [],
     idx: number[] = [];
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 14; i++) {
     const a = i * 2.4,
       dx = Math.cos(a),
       dz = Math.sin(a),
@@ -231,13 +231,13 @@ export function palmCrown(rand: () => number) {
         dz * u * len - dx * t,
       );
     }
-    for (let j = 0; j < 17; j++) {
-      const u = j / 17;
+    for (let j = 0; j < 13; j++) {
+      const u = j / 13;
       for (let sign of [-1, 1]) {
         const n = verts.length / 3,
           span = (0.19 + 0.28 * Math.sin(u * 3.1)) * (0.85 + rand() * 0.36);
         v(u, 0, 0.01);
-        v(u + 0.079, 0, 0.01);
+        v(u + 0.1, 0, 0.01);
         v(u + 0.11, span * sign * 0.72, -span * 0.46);
         v(u + 0.168, span * sign, -span * (1 + rand() * 0.5));
         idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
@@ -249,4 +249,252 @@ export function palmCrown(rand: () => number) {
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
+}
+
+// Pack the lettering once, including padding for minification. Shared geometry
+// means a row of shop signs costs the same number of submissions as one sign.
+export class StreetSigns {
+  private ads: {
+    image: HTMLCanvasElement;
+    x: number;
+    y: number;
+    z: number;
+    w: number;
+    h: number;
+    yaw: number;
+  }[] = [];
+  add(
+    image: HTMLCanvasElement,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    yaw: number,
+  ) {
+    this.ads.push({ image, x, y, z, w, h, yaw });
+  }
+  draw(group: T.Group, paint: Paint) {
+    if (!this.ads.length) return;
+    const rows = Math.ceil(this.ads.length / 4);
+    const atlas = paint(2048, rows * 136, (c) => {
+      this.ads.forEach(({ image }, i) =>
+        c.drawImage(
+          image,
+          (i % 4) * 512 + 4,
+          Math.floor(i / 4) * 136 + 5,
+          504,
+          126,
+        ),
+      );
+    });
+    atlas.anisotropy = 8;
+    const p: number[] = [],
+      uv: number[] = [],
+      ix: number[] = [];
+    this.ads.forEach(({ x, y, z, w, h, yaw }, index) => {
+      const n = p.length / 3;
+      for (const j of [0, 1])
+        for (const i of [0, 1]) {
+          p.push(
+            x + w * (i - 0.5) * Math.cos(yaw),
+            y + h * (j - 0.5),
+            z - w * (i - 0.5) * Math.sin(yaw),
+          );
+          uv.push(
+            ((index % 4) * 512 + 4 + i * 504) / 2048,
+            1 -
+              (Math.floor(index / 4) * 136 + 5 + (1 - j) * 126) / (rows * 136),
+          );
+        }
+      ix.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
+    });
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(ix);
+    group.add(
+      new T.Mesh(
+        g,
+        new T.MeshBasicMaterial({
+          map: atlas,
+          transparent: true,
+          depthWrite: false,
+        }),
+      ),
+    );
+  }
+}
+
+// Keep color on each instance, dividing by street block instead of material.
+// No need to render seaside warehouse trim while facing away from the coast.
+export function boulevardBatches(
+  s: T.Group,
+  geo: T.BoxGeometry,
+  batches: Map<number, T.Matrix4[]>,
+) {
+  const districts = new Map<
+    string,
+    { lit: boolean; items: { m: T.Matrix4; col: number }[] }
+  >();
+  for (const [key, matrices] of batches) {
+    const lit = key >= 0x1000000;
+    for (const m of matrices) {
+      const x = m.elements[12],
+        z = m.elements[14];
+      const block =
+        Math.abs(m.elements[10]) > 33 || Math.abs(m.elements[0]) > 30 || x > 70
+          ? "horizon"
+          : (x < 11 ? "street" : "water") + Math.floor((20 - z) / 39);
+      const k = block + lit;
+      if (!districts.has(k)) districts.set(k, { lit, items: [] });
+      districts.get(k)!.items.push({ m, col: key & 0xffffff });
+    }
+  }
+  const bright = new T.MeshBasicMaterial();
+  const trim = new T.MeshStandardMaterial({ roughness: 0.62, metalness: 0.14 });
+  for (const { lit, items } of districts.values()) {
+    const inst = new T.InstancedMesh(geo, lit ? bright : trim, items.length);
+    const col = new T.Color();
+    items.forEach(({ m, col: value }, i) => {
+      inst.setMatrixAt(i, m);
+      inst.setColorAt(i, col.set(value));
+    });
+    inst.receiveShadow = !lit;
+    inst.computeBoundingSphere();
+    s.add(inst);
+  }
+}
+
+// Off-axis warm lamp pools let the curb read as a continuous edge in rain.
+export function streetPools(s: T.Group, map: T.Texture) {
+  const pending = s.children.filter(
+    (o): o is T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial> =>
+      o instanceof T.Mesh &&
+      o.material.map === map &&
+      o.material.blending === T.AdditiveBlending,
+  );
+  if (!pending.length) return;
+  const col = new T.Color();
+  const geo = new T.PlaneGeometry(1, 1);
+  geo.rotateX(-Math.PI / 2);
+  const patches = new T.InstancedMesh(
+    geo,
+    new T.MeshBasicMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+    pending.length,
+  );
+  pending.forEach((obj, i) => {
+    patches.setMatrixAt(
+      i,
+      new T.Matrix4()
+        .makeScale(
+          obj.geometry.parameters.width,
+          1,
+          obj.geometry.parameters.height,
+        )
+        .setPosition(obj.position),
+    );
+    col
+      .copy(obj.material.color)
+      .convertLinearToSRGB()
+      .multiplyScalar(obj.material.opacity)
+      .convertSRGBToLinear();
+    patches.setColorAt(i, col);
+    s.remove(obj);
+  });
+  patches.renderOrder = 1;
+  s.add(patches);
+}
+
+// Worn lane paint and utility access covers share one transparent sheet.
+// Keep this separate from asphalt so its roughness and reflection stay intact.
+export function lanePaint(paint: Paint) {
+  let seed = 27486;
+  function random() {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  }
+  const map = paint(768, 2048, (c) => {
+    c.scale(768 / 10.4, 2048 / 42);
+    c.translate(5.2, 0);
+    c.fillStyle = "#f9bf5e";
+    for (let i = 0; i < 7; i++) c.fillRect(-0.067, 1 + i * 6, 0.134, 2.86);
+    for (const sign of [-1, 1]) {
+      c.save();
+      c.scale(sign, 1);
+      c.fillStyle = "#c5bdab";
+      c.fillRect(3.018, 0, 0.069, 42);
+      for (let i = 0; i < 7; i++) c.fillRect(3.04, 2.2 + i * 6, 2.14, 0.083);
+      c.fillStyle = "#251c2559";
+      for (const distance of [1.19, 2.38]) {
+        const g = c.createLinearGradient(
+          distance - 0.28,
+          0,
+          distance + 0.28,
+          0,
+        );
+        g.addColorStop(0, "#110e1900");
+        g.addColorStop(0.45, "#12091940");
+        g.addColorStop(1, "#110e1900");
+        c.fillStyle = g;
+        c.fillRect(distance - 0.28, 0, 0.56, 42);
+      }
+      c.restore();
+    }
+    for (let i = 0; i < 2; i++) {
+      c.save();
+      c.translate(i ? 2.3 : -1.38, i ? 23.7 : 6.06);
+
+      c.fillStyle = "#15141b";
+      c.beginPath();
+      c.arc(0, 0, 0.39, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = "#6a6771";
+      c.lineWidth = 0.017;
+      for (const r of [0.36, 0.31, 0.13]) {
+        c.beginPath();
+        c.arc(0, 0, r, 0, Math.PI * 2);
+        c.stroke();
+      }
+      for (let j = 0; j < 18; j++) {
+        c.rotate(Math.PI / 9);
+        c.fillStyle = "#483e43";
+        c.fillRect(-0.017, 0.15, 0.032, 0.138);
+      }
+      c.restore();
+    }
+    c.globalCompositeOperation = "destination-out";
+    for (let i = 0; i < 17600; i++) {
+      const x =
+        random() > 0.72 ? random() * 0.16 - 0.08 : (random() - 0.5) * 10.4;
+      c.fillStyle = "rgba(0,0,0," + random() + ")";
+      c.fillRect(
+        x,
+        random() * 42,
+        0.01 + random() * 0.054,
+        0.01 + random() * 0.059,
+      );
+    }
+  });
+  map.wrapT = T.RepeatWrapping;
+  map.repeat.y = 3;
+  map.anisotropy = 8;
+  const m = new T.Mesh(
+    new T.PlaneGeometry(10.4, 126),
+    new T.MeshBasicMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.65,
+    }),
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(0, 0.027, -51);
+  m.renderOrder = 1;
+  return m;
 }

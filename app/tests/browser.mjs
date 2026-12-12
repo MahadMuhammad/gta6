@@ -67,6 +67,11 @@ try {
   });
   await press("e");
   await see("Employee badge");
+  await press("h");
+  await see("Mission help");
+  await p.getByText(/Blue, White, then Gold/).waitFor();
+  await press("h");
+  await see("Employee badge");
   for (let k of ["1", "3", "2"]) await press(k);
   await p.waitForFunction(() => inspectGame().g.zone === "lab");
   await shot("hall");
@@ -89,7 +94,12 @@ try {
   await p.evaluate(() => {
     inspectGame().g.progress = 0.4999;
   });
+  await p.waitForFunction(() => inspectGame().g.alert > 1);
   await shot("outage");
+  await press("h");
+  await see("Mission help");
+  await p.getByText(/northwest switch/).waitFor();
+  await press("Enter");
   assert.equal(await p.evaluate(() => inspectGame().g.power), false);
   await jump("ESCAPE");
   await shot("escape");
@@ -105,6 +115,13 @@ try {
   await shot("waterfront");
   await jump("CLUB_ENCOUNTER");
   await shot("club");
+  await p.waitForSelector("#radar:visible");
+  assert.equal(await p.locator("#radar").evaluate((c) => c.height), 328);
+  await press("p");
+  await p.getByRole("button", { name: "Mission help" }).click();
+  await p.getByText(/gold switch/).waitFor();
+  await p.getByRole("button", { name: "Retry checkpoint" }).click();
+  await p.waitForFunction(() => inspectGame().g.enemies.length === 3);
   await p.evaluate(() => {
     let g = inspectGame().g;
     g.hp = 0;

@@ -1,3 +1,4 @@
+import { streetColliders } from "./street-layout.ts";
 export type Point = { x: number; z: number };
 export type Wall = Point & { w: number; d: number; h: number };
 export type Zone = "port" | "laundry" | "lab" | "club";
@@ -29,6 +30,7 @@ export const walls: Record<Zone, Wall[]> = {
     wall(26, 30, 76, 4, 12),
     wall(26, -51.5, 36, 127, 16),
     wall(58, -46, 4, 2, 1.5),
+    ...streetColliders,
   ],
   laundry: [...bounds(9, 8), wall(0, -6, 5, 2, 2.5), wall(0, 0, 3, 4, 1.2)],
   lab: [
@@ -78,18 +80,31 @@ export function clear(p: Point, zone: Zone, r = 0.34) {
 // Segment against expanded rectangles, also used for camera boom shortening.
 export function ray(a: Point, b: Point, zone: Zone, r = 0) {
   let hit = 1;
+
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
   for (const o of walls[zone]) {
+    const halfX = o.w * 0.5 + r,
+      halfZ = o.d * 0.5 + r,
+      x = o.x - a.x,
+      z = o.z - a.z;
+    if (
+      Math.abs(x) > halfX + Math.abs(dx) * hit ||
+      Math.abs(z) > halfZ + Math.abs(dz) * hit
+    )
+      continue;
     let lo = 0,
       hi = hit;
-    for (let k of ["x", "z"] as const) {
-      const delta = b[k] - a[k],
-        half = (k === "x" ? o.w : o.d) * 0.5 + r;
-      if (!delta) {
-        if (Math.abs(a[k] - o[k]) > half) hi = -1;
-        continue;
-      }
-      let t = (o[k] - a[k]) / delta,
-        d = half / Math.abs(delta);
+    if (dx) {
+      const t = x / dx,
+        d = halfX / Math.abs(dx);
+      lo = Math.max(lo, t - d);
+      hi = Math.min(hi, t + d);
+      if (lo > hi) continue;
+    }
+    if (dz) {
+      const t = z / dz,
+        d = halfZ / Math.abs(dz);
       lo = Math.max(lo, t - d);
       hi = Math.min(hi, t + d);
     }

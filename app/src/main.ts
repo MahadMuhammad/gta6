@@ -5,6 +5,7 @@ import { assets } from "./assets";
 import { Game } from "./game";
 import { View } from "./view";
 import { Sound } from "./audio";
+import { hintFor } from "./guidance";
 import { display } from "./hud";
 import { clamp } from "./map";
 import { load, persist, fresh, checks, type Check } from "./save";
@@ -113,6 +114,10 @@ function active() {
   } catch {
     status.textContent = "Audio unavailable • subtitles enabled";
   }
+  if (g.panel) {
+    puzzle();
+    return;
+  }
   try {
     canvas.requestPointerLock?.()?.catch(() => {});
   } catch {}
@@ -129,11 +134,31 @@ function home() {
   menu.hidden = false;
   title();
 }
+function help() {
+  suspend();
+  modal(
+    "Mission help",
+    "<h3>" +
+      g.job +
+      "</h3><p>" +
+      hintFor(g) +
+      "</p>" +
+      (!guide
+        ? "<p>Turn on waypoint guidance in Settings to see the map.</p>"
+        : ""),
+    [
+      ["Resume", active],
+      ["Retry checkpoint", retry],
+      ["Settings", options],
+    ],
+  );
+}
 function pause() {
   if (!started || g.failed || g.stage === "COMPLETE") return;
   suspend();
   modal("Paused", "<p>" + g.job + "</p>", [
     ["Resume", active],
+    ["Mission help", help],
     ["Retry checkpoint", retry],
     ["Settings", options],
     ["Controls", controls],
@@ -152,6 +177,7 @@ E          Interact / enter / exit
 Space      Brake / advance dialogue
 F / click  Tag visible security
 1 2 3      Choose terminal tile
+H          Mission help
 P / Esc    Pause
 R          Retry checkpoint</p>`,
     [["Back", back]],
@@ -440,6 +466,12 @@ addEventListener("keydown", (e) => {
     g.debug = false;
     g.start(state.save);
     active();
+    return;
+  }
+  if (started && e.code === "KeyH" && !g.failed && g.stage !== "COMPLETE") {
+    if (paused && dialog.querySelector("h2")?.textContent === "Mission help")
+      active();
+    else help();
     return;
   }
   if (dialog.open) {

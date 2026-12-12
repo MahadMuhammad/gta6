@@ -132,7 +132,8 @@ for s in (-1,1):
         # The vertical edges of the wheel holes only affect the side; exclude
         # repeated z positions from the upper deck.
         deck=sorted(set(round(z,7) for z,h in strip))
-        mesh([body(z,s)[:8] for z in deck],'paint',(0,1,0))
+        if not isdoor:
+            mesh([body(z,s)[:8] for z in deck],'paint',(0,1,0))
         group=door if isdoor else root
         mesh([body(z,s,h)[7:] for z,h in strip],'paint',(s,1,0))
         if isdoor:
@@ -140,7 +141,11 @@ for s in (-1,1):
                 line=body(z,s)[7:]
                 curve([(x+s*.001,y,z) for x,y,z in line],.005,'trim')
                 mesh([line,[(s*.795,p[1],p[2]) for p in line]],'trim',(0,0,z))
-            mesh([[(s*.795,.18,z),(s*.795,body(z,s)[7][1],z)] for z,h in strip],'trim',(s,0,0))
+            mesh([[(s*.795,.18,z),(s*.795,body(z,s)[7][1],z)] for z,h in strip],'trim',(-s,0,0))
+            mesh([[(s*.795,body(z,s)[7][1],z),body(z,s)[7]] for z,h in strip],'trim',(0,1,0))
+            box((s*.773,.529,.102),(.063,.091,.763),'trim',.022)
+            box((s*.764,.717,-.22),(.047,.048,.191),'alloy',.013)
+            curve([(s*.785,.644,-.66),(s*.785,.625,.12),(s*.785,.661,.742)],.008,'paint')
             box((s*.945,.744,.614),(.03,.046,.183),'trim',.014)
             box((s*.959,.746,.61),(.025,.023,.152),'alloy',.009)
         group=root
@@ -185,8 +190,30 @@ for s in (-1,1):
         edge=body(z,s)
         mesh([edge[:8],[(p[0],.17,z) for p in edge[:8]]],'paint',(0,0,z))
         mesh([edge[7:],[(edge[7][0],p[1],z) for p in edge[7:]]],'paint',(0,0,z))
-box((0,.181,0),(1.556,.109,4.44),'trim',.04)
-box((0,.43,.05),(1.52,.46,1.42),'trim',.08)
+box((0,.181,0),(1.556,.109,4.44),'tire',.04)
+# Door opening reveals a low cabin. Reuse existing finishes and mesh groups.
+box((0,.484,.89),(1.641,.739,.121),'trim',.02)
+box((0,.514,-.844),(1.61,.679,.11),'trim',.021)
+box((0,.749,-.72),(1.474,.192,.297),'trim',.055)
+box((0,.386,.027),(.247,.31,1.445),'trim',.056)
+box((0,.523,-.154),(.183,.066,.185),'alloy',.023)
+box((0,.596,-.154),(.067,.103,.072),'trim',.019)
+for s in (-1,1):
+    x=s*.425
+    box((x,.353,.202),(.564,.167,.685),'trim',.07)
+    box((x,.713,.471),(.501,.706,.138),'trim',.061,(.207,0,0))
+    box((x,1.115,.562),(.319,.176,.133),'trim',.051,(.099,0,0))
+    for k in (-1,1):
+        box((x+k*.221,.444,.18),(.108,.14,.554),'trim',.05)
+        box((x+k*.202,.712,.408),(.101,.599,.155),'trim',.045,(.2,0,0))
+        curve([(x+k*.191,.489,.251),(x+k*.191,.668,.313),(x+k*.191,1.001,.411)],.006,'paint')
+    box((s*.842,.211,0),(.203,.162,1.675),'trim',.023)
+    box((s*.85,.293,.121),(.084,.015,.902),'alloy',.006)
+# Steering column, rim, and three spokes
+curve([(-.425+.166*cos(a),.787+.163*sin(a),-.422-.032*sin(a)) for a in series(0,2*pi,28)],.021,'trim',1)
+box((-.425,.787,-.52),(.124,.094,.249),'trim',.019)
+for a in (0,pi,1.5*pi):
+    curve([(-.425,.787,-.422),(-.425+.165*cos(a),.787+.165*sin(a),-.422-.032*sin(a))],.017,'alloy')
 # Twin blades in a smoked housing and a continuous red running light
 box((0,.709,2.261),(1.639,.24,.092),'trim',.044)
 box((0,.737,2.299),(1.576,.159,.045),'bezel',.02)

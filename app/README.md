@@ -42,11 +42,16 @@ The frame limit follows display refresh by default. You can cap rendering at 30,
 | Hold F or left click | Tag security in the forward arc. Face a visible guard and use cover to break contact |
 | 1–3, Tab or up/down and Enter | Use a panel or choose a response |
 | Esc or P | Pause. Settings include volume, music, subtitle size, waypoints, reduced flashes, camera shake and low resolution |
+| H | Pause and show help for the current step. H again resumes, including inside puzzles |
 | R | Restore the latest checkpoint. Use this if stranded or both cars are damaged |
+
+The north-up map shows your heading in white, the current objective in mint, optional actions in gold and security in red. The map appears while driving and inside buildings. Waypoint guidance in Settings controls both the map and floating objective markers.
 
 Walk toward the red coupe. Stop next to the right-hand laundry sign about 84 m up the street. Inside, try the staff reader or force the loading door. In the server hall, use the aisles between cabinets to reach the power panel. After the transfer, finish the conversation before interacting. Follow each diamond through the waterfront bends. Keep moving to break contact. At the club, the party switch is beside the left bar. Look for the cash at the far booth.
 
 Continue restores the last stage entrance. New mission starts over, preserving the one-time payment flag. A warning means storage is unavailable or invalid. The mission remains playable in memory. The normal build has no stage selector. In development F8 enters practice without saves, F9 toggles the state log and F10 returns to the last normal checkpoint.
+
+[Current street](qa/meridian-v3.jpg) · [Power outage and map](qa/outage-v3.jpg) · [Performance measurements and known limitations](QA.md)
 
 ## Verification
 

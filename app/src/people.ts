@@ -117,8 +117,19 @@ export function bump(n: Person, d: number) {
 // Visibility graph around cover. Use a small finite search, retry a blocked goal later.
 export function waypoint(a: Point, b: Point, zone: Zone) {
   if (ray(a, b, zone, 0.29) === 1) return b;
+  if (!clear(b, zone, 0.26)) return a;
   const nodes: Point[] = [a, b];
   for (let w of walls[zone].slice(4)) {
+    // Street walkers only make short trips. Distant lamp posts and palms
+    // cannot change the route around the next obstacle.
+    if (
+      zone === "port" &&
+      (Math.abs(w.x - (a.x + b.x) * 0.5) >
+        (Math.abs(a.x - b.x) + w.w) * 0.5 + 2 ||
+        Math.abs(w.z - (a.z + b.z) * 0.5) >
+          (Math.abs(a.z - b.z) + w.d) * 0.5 + 2)
+    )
+      continue;
     for (let dx of [-1, 1])
       for (let dz of [-1, 1]) {
         const p = pt(w.x + dx * (w.w / 2 + 0.52), w.z + dz * (w.d / 2 + 0.52));
@@ -168,7 +179,7 @@ export function walk(
     n.moving = false;
     return;
   }
-  if (n.think <= 0 || dist(n, n.target) < 0.12)
+  if (n.think <= 0 || (!n.stuck && dist(n, n.target) < 0.12))
     n.target = copy(waypoint(n, goal, zone));
   let dest = offset(n, speed * dt, toward(n, n.target));
   for (let other of others) {

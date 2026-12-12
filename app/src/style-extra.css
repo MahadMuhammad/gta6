@@ -182,3 +182,38 @@ button[hidden] {
   content: "↻";
   font: 1em var(--mono);
 }
+#hud[hidden] + #radar,
+#radar[hidden] {
+  display: none;
+}
+#radar {
+  pointer-events: none;
+  inset: auto auto calc(6% + 3.25em) 3.6%;
+  width: auto;
+  height: min(22vh, 15vw, 190px);
+  border: 1px solid #98cbdb55;
+  border-radius: 6px;
+  background: #030b19bb;
+  box-shadow: 0 4px 22px #0004;
+}
+.help-hint {
+  color: #d1e2ed;
+  font-size: 0.82em;
+  letter-spacing: 0.02em;
+  margin-left: 1em;
+}
+@media (max-width: 800px) {
+  .guide {
+    font-size: 10px;
+    max-width: 90%;
+    white-space: normal;
+    text-align: center;
+  }
+  .caption {
+    max-width: 55%;
+  }
+  .mission {
+    max-width: 57%;
+    padding-right: 0.3em;
+  }
+}

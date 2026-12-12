@@ -1,13 +1,5 @@
 import R from "@dimforge/rapier3d-compat";
-import {
-  walls,
-  type Zone,
-  type Point,
-  pt,
-  clear,
-  offset,
-  clamp,
-} from "./map.ts";
+import { walls, type Zone, type Point, pt, offset, clamp } from "./map.ts";
 export class Motion {
   world = new R.World({ x: 0, y: 0, z: 0 });
   controller = this.world.createCharacterController(0.015);
@@ -39,8 +31,66 @@ export const vehicle = (x: number, z: number, yaw = 0) => ({
   impact: 0,
 });
 export type Vehicle = ReturnType<typeof vehicle>;
-export function fits(p: Point, yaw: number) {
-  return [-1.28, 0, 1.28].every((d) => clear(offset(p, d, yaw), "port", 1.06));
+// Test player, parked car and curb clearance against the same coupe footprint.
+const halfWidth = 1.02,
+  halfLength = 2.37;
+export function occupied(p: Point, car: Vehicle, margin = 0.24) {
+  const x = p.x - car.x,
+    z = p.z - car.z;
+  const co = Math.cos(car.yaw),
+    si = Math.sin(car.yaw);
+  return (
+    Math.abs(x * co + z * si) < halfWidth + margin &&
+    Math.abs(x * si - z * co) < halfLength + margin
+  );
+}
+
+// Separating axes of two oriented rectangles. Return the shallowest contact
+// normal, allowing a glancing impact to slide instead of locking both axes.
+function contact(p: Point, yaw: number, obstacles: Vehicle[], self?: Point) {
+  const co = Math.cos(yaw),
+    si = Math.sin(yaw);
+  function against(other: Point, w: number, d: number, angle: number) {
+    const dx = p.x - other.x,
+      dz = p.z - other.z;
+    if (Math.abs(dx) > w + d + 3 || Math.abs(dz) > w + d + 3) return;
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    let depth = Infinity,
+      normal;
+    for (const [x, z] of [
+      [co, si],
+      [-si, co],
+      [c, s],
+      [-s, c],
+    ]) {
+      const projection = dx * x + dz * z;
+      const overlap =
+        halfWidth * Math.abs(co * x + si * z) +
+        halfLength * Math.abs(co * z - si * x) +
+        w * Math.abs(c * x + s * z) +
+        d * Math.abs(c * z - s * x) -
+        Math.abs(projection);
+      if (overlap <= 0) return;
+      if (overlap < depth) {
+        depth = overlap;
+        normal = pt(projection < 0 ? -x : x, projection < 0 ? -z : z);
+      }
+    }
+    return normal;
+  }
+  for (const wall of walls.port) {
+    const n = against(wall, wall.w / 2, wall.d / 2, 0);
+    if (n) return n;
+  }
+  for (const car of obstacles) {
+    if (car === self) continue;
+    const n = against(car, halfWidth, halfLength, car.yaw);
+    if (n) return n;
+  }
+}
+export function fits(p: Point, yaw: number, obstacles: Vehicle[] = []) {
+  return !contact(p, yaw, obstacles, p);
 }
 export function drive(
   c: Vehicle,
@@ -48,27 +98,42 @@ export function drive(
   gas: number,
   turn: number,
   brake: boolean,
+  obstacles: Vehicle[] = [],
 ) {
-  const drag = brake ? 28 : gas * c.speed < 0 ? 18 : gas ? 0 : 4;
+  // The service brake takes priority even if the throttle is still held.
+  const drag = brake ? 30 : gas * c.speed < 0 ? 17.5 : gas ? 0 : 4;
   c.speed = clamp(
     c.speed +
-      gas * dt * 9 -
+      (brake ? 0 : gas * dt * 12.5) -
       Math.sign(c.speed) * Math.min(Math.abs(c.speed), drag * dt),
     -8,
-    21,
+    24,
   );
   const yaw =
     c.yaw +
     turn * dt * clamp(c.speed / 3, -1, 1) * (2.15 - 0.028 * Math.abs(c.speed));
-  if (fits(c, yaw)) c.yaw = yaw;
+  if (turn && fits(c, yaw, obstacles)) c.yaw = yaw;
   const p = offset(c, c.speed * dt, c.yaw);
   c.impact = Math.max(0, c.impact - dt);
-  if (fits(p, c.yaw)) Object.assign(c, p);
-  else {
-    if (Math.abs(c.speed) > 6 && !c.impact) {
-      c.health = Math.max(0, c.health - Math.round(Math.abs(c.speed) * 1.65));
-      c.impact = 0.5;
-    }
-    c.speed *= -0.22;
+  const normal = contact(p, c.yaw, obstacles, c);
+  if (!normal) {
+    Object.assign(c, p);
+    return;
+  }
+  const inward = (p.x - c.x) * normal.x + (p.z - c.z) * normal.z;
+  const impact = Math.abs(inward) / dt;
+  if (impact > 6 && !c.impact) {
+    c.health = Math.max(0, c.health - Math.round(impact * 1.65));
+    c.impact = 0.5;
+  }
+  const slide = pt(p.x - normal.x * inward, p.z - normal.z * inward);
+  if (
+    impact < Math.abs(c.speed) * 0.6 &&
+    !contact(slide, c.yaw, obstacles, c)
+  ) {
+    Object.assign(c, slide);
+    c.speed *= 1 - 3 * dt;
+  } else {
+    c.speed = impact > 2 ? c.speed * -0.16 : 0;
   }
 }
