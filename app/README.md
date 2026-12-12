@@ -1,0 +1,67 @@
+# Grand Theft Model — Neon Debt
+
+A short, original 3D crime mission set on one flooded stretch of Port Meridian. Rae has a single evening to save the family garage. Pick an entrance, keep a transfer alive through a blackout, escape by the waterfront and settle up at Meridian.
+
+## Play
+
+Use a desktop browser with WebGL 2, a keyboard and a mouse. Headphones help. Use the separate **Neon-Debt.html** for a one-file edition. Open it in a browser that allows local HTML, or serve its containing folder over localhost. The bundled code, art and music require no external requests. If your browser restricts local storage for files, use localhost for reliable checkpoints.
+
+### Source build
+
+Run in the extracted project directory with Node 24 and pnpm 11.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run dev -- --host 127.0.0.1 --port 3000
+```
+
+Visit [localhost on port 3000](http://localhost:3000/). Use these commands for a release build and local preview.
+
+```sh
+pnpm run build
+pnpm run preview -- --host 127.0.0.1 --port 4173
+```
+
+Visit [localhost on port 4173](http://localhost:4173/). Serve dist at the web root. Run `pnpm run portable` to rebuild the standalone HTML. All formats run locally. Each origin has separate browser storage. No accounts, keys, analytics, live AI or backend.
+
+## Video settings
+
+Select **Settings** on the title screen or while paused. Auto fits the viewport up to 1920 × 1080 and selects Performance for detected software rendering. Choose HD, QHD or 4K UHD for a fixed pixel budget up to 3840 × 2160. Smaller windows can supersample and non-widescreen windows keep their aspect. The Canvas fallback has a separate 896-pixel width ceiling.
+
+The frame limit follows display refresh by default. You can cap rendering at 30, 60 or 120 fps. The game simulates at 60 Hz with interpolated player positions. Browser scheduling, panel refresh and graphics hardware determine actual throughput. Turn on **Show FPS and render size** to see current measurements. If performance drops, pause and change to Auto or Performance. Video preferences are stored separately from the mission.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| W A S D | Move relative to camera. In a car use W to accelerate, S to brake or reverse, A/D to steer |
+| Mouse or left/right arrows | Look around. Drag with the right button if pointer lock is unavailable |
+| Left Shift | Sprint on foot |
+| E | Perform the highlighted action. Brake to a crawl before getting out |
+| Space | Brake in a car. Advance one subtitle or skip Miles' exit on foot |
+| Hold F or left click | Tag security in the forward arc. Face a visible guard and use cover to break contact |
+| 1–3, Tab or up/down and Enter | Use a panel or choose a response |
+| Esc or P | Pause. Settings include volume, music, subtitle size, waypoints, reduced flashes, camera shake and low resolution |
+| R | Restore the latest checkpoint. Use this if stranded or both cars are damaged |
+
+Walk toward the red coupe. Stop next to the right-hand laundry sign about 84 m up the street. Inside, try the staff reader or force the loading door. In the server hall, use the aisles between cabinets to reach the power panel. After the transfer, finish the conversation before interacting. Follow each diamond through the waterfront bends. Keep moving to break contact. At the club, the party switch is beside the left bar. Look for the cash at the far booth.
+
+Continue restores the last stage entrance. New mission starts over, preserving the one-time payment flag. A warning means storage is unavailable or invalid. The mission remains playable in memory. The normal build has no stage selector. In development F8 enters practice without saves, F9 toggles the state log and F10 returns to the last normal checkpoint.
+
+## Verification
+
+```sh
+pnpm test
+pnpm run portable
+node tests/portable.mjs
+```
+
+Run these in a second shell with the dev server running on port 3000.
+
+```sh
+pnpm run qa
+pnpm run profile
+node tests/software.mjs
+```
+
+Browser tests default to /usr/bin/chromium. Set BROWSER to another compatible Chromium executable. The test harness enables SwiftShader for local test content. This is separate from the normal app. See [QA](QA.md), [architecture and stage ownership](ARCHITECTURE.md), [asset credits](ASSETS.md) and [research](RESEARCH.md). Dialogue and mission data live in [src/data.ts](src/data.ts) and [src/map.ts](src/map.ts).

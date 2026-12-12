@@ -1,0 +1,96 @@
+[
+  {
+    "low": false,
+    "stage": "APPROACH",
+    "render": [
+      1920,
+      1080
+    ],
+    "DPR": 1,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "music": true,
+    "p50": 966.7,
+    "p95": 1066.6,
+    "p99": 1066.7,
+    "samples": [
+      950,
+      999.9,
+      1000,
+      950,
+      966.6,
+      1000,
+      1000,
+      999.9,
+      966.6,
+      999.9,
+      983.4,
+      949.9,
+      966.7,
+      966.6,
+      1066.7,
+      1066.6,
+      983.2,
+      983.3,
+      1000,
+      949.9,
+      950,
+      950,
+      949.9,
+      950
+    ],
+    "renderStats": {
+      "frame": 116,
+      "calls": 391,
+      "triangles": 121900,
+      "points": 0,
+      "lines": 5200
+    }
+  },
+  {
+    "low": true,
+    "stage": "APPROACH",
+    "render": [
+      900,
+      506
+    ],
+    "DPR": 1,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "music": true,
+    "p50": 250,
+    "p95": 283.3,
+    "p99": 283.4,
+    "samples": [
+      250,
+      233.4,
+      266.5,
+      233.4,
+      250,
+      250,
+      250,
+      249.9,
+      216.7,
+      283.3,
+      216.7,
+      266.7,
+      233.3,
+      250,
+      250,
+      249.9,
+      233.4,
+      266.7,
+      250,
+      283.2,
+      233.3,
+      266.7,
+      283.4,
+      283.2
+    ],
+    "renderStats": {
+      "frame": 161,
+      "calls": 349,
+      "triangles": 126672,
+      "points": 0,
+      "lines": 850
+    }
+  }
+]

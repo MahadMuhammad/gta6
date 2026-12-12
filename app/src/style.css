@@ -1,0 +1,284 @@
+@import "@fontsource/anton/latin-400.css";
+@import "@fontsource/barlow-condensed/latin-600.css";
+@import "@fontsource/barlow-condensed/latin-700.css";
+@import "@fontsource/permanent-marker/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-500.css";
+:root {
+  --pink: #ff4183;
+  --mint: #66f3df;
+  --white: #fff6e3;
+  --mono: "IBM Plex Mono", monospace;
+  --unit: min(1vh, 0.59vw);
+  color: var(--white);
+  font:
+    600 20px "Barlow Condensed",
+    sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #061421;
+  overflow: hidden;
+}
+button,
+input {
+  font: inherit;
+  cursor: pointer;
+}
+svg {
+  width: 1em;
+  height: 1em;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  fill: none;
+}
+canvas,
+section,
+#hud {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#menu {
+  background:
+    linear-gradient(90deg, #02091688, transparent 57%),
+    linear-gradient(0deg, #010611aa, transparent 19%),
+    url("/meridian.png") 61% center/cover;
+}
+header,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 1.1em;
+  position: absolute;
+  left: 6.35%;
+  font: 500 max(11px, 1.43vh) var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+header {
+  top: 6.4%;
+  color: var(--mint);
+}
+header svg {
+  width: 2.8em;
+  height: 2.1em;
+}
+i {
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+footer {
+  bottom: 5.6%;
+  letter-spacing: 0.09em;
+  color: #c2ccd6;
+  font-size: max(10px, 1.24vh);
+}
+footer svg {
+  font-size: 1.55em;
+}
+main {
+  position: absolute;
+  left: 6.35%;
+  top: 49.5%;
+  transform: translateY(-50%);
+  font-size: var(--unit);
+}
+h1 {
+  position: relative;
+  font:
+    400 10.74em/0.99 Anton,
+    sans-serif;
+  text-transform: uppercase;
+  margin: 0 0 0.96em;
+  letter-spacing: -0.022em;
+  filter: drop-shadow(0 5px 15px #06081577);
+  width: 4.48em;
+}
+h1 span,
+h1 b {
+  display: block;
+  white-space: nowrap;
+  width: max-content;
+  background: linear-gradient(160deg, #fffcef, #f6e8cd);
+  background-clip: text;
+  color: transparent;
+}
+h1 b {
+  font-size: 1.88em;
+  font-weight: 400;
+  line-height: 1.03;
+  letter-spacing: -0.035em;
+  margin-left: -0.012em;
+}
+em {
+  position: absolute;
+  text-transform: none;
+  white-space: nowrap;
+  font: 400 0.92em/1 "Permanent Marker";
+  color: var(--pink);
+  text-shadow:
+    0 0 0.18em #f2005599,
+    0 0.045em 0.012em #9c0d42;
+  letter-spacing: -0.075em;
+  transform: rotate(-8deg) skew(-6deg);
+  bottom: -0.39em;
+  left: 0.24em;
+  -webkit-text-stroke: 0.007em #ff7ba1;
+}
+nav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45em;
+}
+button {
+  display: flex;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  padding: 0.56em 1em;
+  gap: 0.82em;
+  transition: transform 0.15s;
+}
+nav button {
+  font-size: max(17px, 2.38em);
+  min-width: 13.8em;
+}
+nav button:hover,
+dialog button:hover,
+button:focus-visible {
+  background: #ffffff18;
+  color: var(--mint);
+  outline: none;
+  transform: translateX(0.23em);
+}
+#start,
+button.primary {
+  background: var(--mint);
+  color: #04141e;
+  padding: 0.7em 1em;
+  box-shadow: 0 0 2em #26ffdb1c;
+  clip-path: polygon(0 0, 100% 0, 100% 76%, 96% 100%, 0 100%);
+}
+#start {
+  font-size: max(18px, 2.65em);
+  min-width: 13.2em;
+  margin-bottom: 0.42em;
+}
+#start:hover,
+#start:focus-visible,
+.primary:hover,
+.primary:focus-visible {
+  background: var(--white);
+}
+strong {
+  margin-left: auto;
+  font: 500 0.85em var(--mono);
+}
+#status {
+  position: absolute;
+  bottom: 4%;
+  right: 4%;
+  font: 13px var(--mono);
+  color: #fff;
+  text-shadow: 0 1px 4px black;
+  max-width: 45ch;
+}
+dialog {
+  background: #081524f5;
+  border: 1px solid #55ffde40;
+  color: inherit;
+  padding: 32px;
+  width: min(480px, 94vw);
+  border-top: 3px solid var(--mint);
+}
+dialog::backdrop {
+  background: #010613b8;
+  backdrop-filter: blur(6px);
+}
+dialog button {
+  width: 100%;
+  font-size: 18px;
+  margin: 5px 0;
+}
+h2 {
+  font: 36px Anton;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  margin: 6px 0 20px;
+}
+small {
+  font: 12px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mint);
+}
+label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+input {
+  accent-color: var(--mint);
+}
+@media (max-aspect-ratio: 1/1) {
+  :root {
+    --unit: 1.03vw;
+  }
+  #menu {
+    background-position: 60% center;
+  }
+  main {
+    top: 57%;
+  }
+}
+select {
+  background: #122534;
+  color: var(--white);
+  font: 500 14px var(--mono);
+  border: 1px solid #67f5d852;
+  border-radius: 4px;
+  padding: 0.28em 0.55em;
+}
+#readout {
+  position: absolute;
+  right: 2vw;
+  bottom: 12vh;
+  padding: 7px 10px;
+  background: #050b16df;
+  color: var(--mint);
+  font: 13px var(--mono);
+  pointer-events: none;
+}
+#trailer {
+  position: absolute;
+  right: 5vw;
+  top: 6.5vh;
+  text-decoration: none;
+  color: var(--white);
+  font: 500 clamp(11px, 1.55vh, 17px) var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: #081524cc;
+  padding: 0.9em 1.25em;
+  border: 1px solid #fff5;
+}
+#trailer:hover,
+#trailer:focus-visible {
+  color: var(--mint);
+  border-color: currentColor;
+}
+dialog {
+  max-height: 94vh;
+  overflow-y: auto;
+}

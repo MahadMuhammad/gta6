@@ -4,7 +4,7 @@ I'm keeping this separate from [my website](https://www.mmahad.com), just like [
 
 ## How I deploy it
 
-Every time I push to `main`, Cloudflare Pages updates [gta6.mmahad.com](https://gta6.mmahad.com). The domain returns a 404 until I add the site.
+Every time I push to `main`, Cloudflare Pages updates [gta6.mmahad.com](https://gta6.mmahad.com). The game and its [controls and development notes](app/README.md) live in `app/`.
 
 GitHub Actions checks the workflow and runs the same build on pull requests and pushes to `main`. You can also run it from the Actions tab.
 
