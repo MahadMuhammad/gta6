@@ -23,3 +23,7 @@ The original project materials accompany this build. No separate open-source gra
 ## Dialogue
 
 The exported manifest in src/data.ts derives stable trigger and sequence IDs, speaker, subtitle, duration in seconds and interruption policy. Every voice asset is deliberately null. All mission lines are subtitled, serialized, skippable and reset with the checkpoint. Short situational barks appear as separate notices. There is no recorded acting or lip sync.
+
+## Official trailer
+
+The 40-second cut uses in-engine 3D with scripted cameras, separately composed story cards, color grading, a letterboxed 1920 × 840 active picture, and a full-frame illustrated title card. The MP4 is 1920 × 1080 at 30 fps. The original score “Notice of Default” and sound effects are synthesized for this trailer, with no sampled recordings. The licensed fonts and original key art above also appear in the trailer. The optional web video is served only on the trailer page.

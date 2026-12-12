@@ -65,3 +65,7 @@ node tests/software.mjs
 ```
 
 Browser tests default to /usr/bin/chromium. Set BROWSER to another compatible Chromium executable. The test harness enables SwiftShader for local test content. This is separate from the normal app. See [QA](QA.md), [architecture and stage ownership](ARCHITECTURE.md), [asset credits](ASSETS.md) and [research](RESEARCH.md). Dialogue and mission data live in [src/data.ts](src/data.ts) and [src/map.ts](src/map.ts).
+
+### Trailer
+
+Open [/trailer/](https://gta6.mmahad.com/trailer/) to watch the cinematic trailer and download the web MP4. The game has a separate **Watch trailer** link. The portable HTML excludes the online player. Vite joins the numbered parts under `media/`, verifies their SHA-256, and writes the video under `public/trailer/`. This keeps each source object within the repository connector's upload limits. The generated MP4 is ignored by Git.
