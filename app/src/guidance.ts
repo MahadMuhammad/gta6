@@ -1,5 +1,5 @@
 import type { Game } from "./game.ts";
-import { dist, places, route, type Point } from "./map.ts";
+import { dist, places, type Point } from "./map.ts";
 
 // Derive hints from the same state as interactions. Reading help can't change progress.
 export function hintFor(g: Game) {
@@ -15,10 +15,16 @@ export function hintFor(g: Game) {
     return "The car is disabled. Press E to get out and find the other car, or retry this checkpoint.";
   if (g.exchange > 0)
     return "Wait for the car door to close before moving or pressing E again.";
+  if (g.cruise)
+    return g.cruise.running
+      ? "Drive through each mint diamond. The clock pauses with the map. R restarts the run. Select another destination on the map to leave the challenge."
+      : "Explore at your own pace. Press M to choose a destination or start a timed night run. Stop by Mercer Auto and press E to repair a damaged car. R resets you at the garage. Your story save is separate.";
   const advance = "Press Space to advance each line of dialogue.";
   switch (g.stage) {
     case "BRIEFING":
     case "APPROACH":
+      if (g.p.z > 12 || g.p.x > 9)
+        return "Follow the mint line on the map back to the club street. The laundry entrance is on its east side.";
       if (g.car)
         return "Head north on the main street. Clean Data is on your right. Hold Space to brake, then press E to get out. Walk to the entrance and press E again.";
       if (dist(g.p, places.laundry) < 12)
@@ -43,18 +49,20 @@ export function hintFor(g: Game) {
         "Press E to answer Ishan. Either reply starts the getaway."
       );
     case "ESCAPE":
-      if (g.gate === 5)
+      if (g.gate === g.gateCount)
         return g.memory
           ? "Get more than 24 m ahead of the tail or put a building between you for four seconds. Then return to the club."
           : "Brake and exit the car. Walk to the club on the west sidewalk and press E to enter.";
-      if (!g.car && g.goal !== route[g.gate])
+      if (!g.car && g.goal !== g.getaway[g.gate])
         return "Press E beside a working car. The drive stays with Rae if you switch cars. You can retry if the spare is out of reach.";
       return (
         "Waterfront " +
         (g.gate + 1) +
-        " / 5. " +
+        " / " +
+        g.gateCount +
+        ". " +
         g.job +
-        ". Follow the mint route in order. If a turn was missed, return to the bright diamond. Ignore the navigation call at the construction barrier."
+        ". Follow the mint route. Press M to switch between the pier shortcut and South Quay. Ignore the navigation call at the construction barrier."
       );
     case "HANDOFF":
       return g.exitTime
@@ -90,8 +98,13 @@ export function markers(g: Game): {
   if (g.stage === "TRANSFER" && (g.power || g.alert <= 0.9)) return {};
   if (g.stage === "CLUB_ENCOUNTER" && g.enemies.length)
     return { extra: g.used ? undefined : places.party };
+  if (g.cruise) return { goal: g.cruise.destination };
   const goal = g.goal;
-  if (g.stage === "ESCAPE" && g.gate < 5 && goal === route[g.gate])
-    return { goal, trail: route.slice(g.gate) };
+  if (
+    g.stage === "ESCAPE" &&
+    g.gate < g.gateCount &&
+    goal === g.getaway[g.gate]
+  )
+    return { goal, trail: g.getaway.slice(g.gate) };
   return { goal, extra: g.zone === "laundry" ? places.loading : undefined };
 }

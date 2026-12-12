@@ -1,3 +1,4 @@
+import { southDistrict } from "./south";
 import { dress } from "./interiors";
 import { streetLamps, palms, storefrontZ } from "./street-layout";
 import {
@@ -134,12 +135,12 @@ export function build(zone: Zone, a: Kit, software = false) {
     ink = 0x11142b,
     slate = 0x32354c;
   let ground = new T.Mesh(
-    new T.PlaneGeometry(port ? 68 : 24, port ? 159 : 28),
+    new T.PlaneGeometry(port ? 128 : 24, port ? 327 : 28),
     port ? a.floor : a.concrete,
   );
   ground.receiveShadow = true;
   ground.rotation.x = -Math.PI / 2;
-  if (port) ground.position.set(26, 0, -51.5);
+  if (port) ground.position.set(-4, 0, 32.5);
   s.add(ground);
   const door = new T.Group();
   s.add(door);
@@ -255,7 +256,7 @@ export function build(zone: Zone, a: Kit, software = false) {
       box(x, h, z, 7, 0.14, 6, i % 3 ? pink : ice, true);
     }
     const sea = new T.Mesh(
-      new T.PlaneGeometry(118, 190),
+      new T.PlaneGeometry(166, 365),
       new T.MeshStandardMaterial({
         color: 0x1b516a,
         roughness: 0.24,
@@ -264,12 +265,12 @@ export function build(zone: Zone, a: Kit, software = false) {
       }),
     );
     sea.rotation.x = -Math.PI / 2;
-    sea.position.set(119, -0.6, -51);
+    sea.position.set(143, -0.6, 31);
     s.add(sea);
-    for (let z = -124; z < 28; z += 4) {
+    for (let z = -124; z <= 196; z += 4) {
       box(59.98, 0.5, z, 0.15, 1.1, 0.16, slate);
       box(60, 0.9, z, 0.12, 0.12, 4, slate);
-      if (z % 12 === 0) {
+      if (z % 12 === 0 && z <= 12) {
         box(51, 0.02, z, 0.16, 0.015, 4, bright);
         box(59.96, 1.09, z, 0.29, 0.12, 0.28, ice, true);
       }
@@ -379,7 +380,7 @@ export function build(zone: Zone, a: Kit, software = false) {
       const signage =
         side === 1
           ? [
-              "MERCER   GARAGE",
+              "MARINA   TIRE",
               "THE   PELICAN",
               "OCEAN   PHARMACY",
               "MAKO",
@@ -647,6 +648,19 @@ export function build(zone: Zone, a: Kit, software = false) {
         if (!shutter) patch(s, x(5.7), z, 6, 11, col, clubFront ? 0.44 : 0.17);
       }
     }
+    southDistrict({
+      s,
+      box,
+      sign,
+      rod,
+      glow,
+      texture,
+      buildings,
+      software,
+      rand,
+      concrete: a.concrete,
+      spill: (x, z, w, d, col, a) => patch(s, x, z, w, d, col, a),
+    });
     shops.finish();
     // Utility lines sag between buildings over the first junction. Festoon
     // lights pick out the pedestrian crossing at the end of the avenue.

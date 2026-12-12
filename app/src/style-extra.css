@@ -190,11 +190,10 @@ button[hidden] {
   pointer-events: none;
   inset: auto auto calc(6% + 3.25em) 3.6%;
   width: auto;
-  height: min(22vh, 15vw, 190px);
-  border: 1px solid #98cbdb55;
-  border-radius: 6px;
-  background: #030b19bb;
-  box-shadow: 0 4px 22px #0004;
+  height: min(25vh, 18vw, 242px);
+  border: 1px solid #bcfff99c;
+  border-radius: 10px;
+  box-shadow: 0 2px 18px #0207169c;
 }
 .help-hint {
   color: #d1e2ed;
@@ -215,5 +214,88 @@ button[hidden] {
   .mission {
     max-width: 57%;
     padding-right: 0.3em;
+  }
+}
+
+dialog:has(#atlas) {
+  width: min(910px, 94vw);
+  padding: 28px 32px;
+  min-height: min(600px, 85vh);
+  border: 1px solid #436373;
+  border-top: 3px solid var(--mint);
+  background: #081626;
+}
+#atlas {
+  position: static;
+  float: left;
+  inset: auto;
+  width: min(48%, 60vh);
+  height: auto;
+  margin: 0 28px 0 0;
+  border-radius: 9px;
+  border: 1px solid #284054;
+}
+dialog:has(#atlas) h2 {
+  font-size: 29px;
+  margin: 2px 0 10px;
+}
+dialog:has(#atlas) button {
+  width: auto;
+  min-width: 35%;
+  padding: 6px 12px;
+  font-size: 16px;
+  margin: 2px 0;
+}
+dialog:has(#atlas) button:last-child:not(.primary) {
+  color: var(--mint);
+  border: 1px solid #69ffe86b;
+  margin-top: 8px;
+}
+dialog:has(#atlas) p {
+  margin: 0 0 13px;
+  font:
+    600 20px/1.2 "Barlow Condensed",
+    sans-serif;
+}
+.legend {
+  font: 12px/1.8 var(--mono);
+  margin-bottom: 12px;
+  color: #d6ebfc;
+}
+.legend b:nth-of-type(1) {
+  color: white;
+}
+.legend b:nth-of-type(2) {
+  color: #59ffe1;
+}
+.legend b:nth-of-type(3) {
+  color: #ff526b;
+}
+.legend b:nth-of-type(4) {
+  color: #ffd180;
+}
+@media (max-width: 680px) {
+  #atlas {
+    float: none;
+    width: 100%;
+    margin: 0 0 12px;
+  }
+  dialog:has(#atlas) button {
+    width: 100%;
+  }
+}
+@media (max-height: 680px) {
+  nav button {
+    font-size: max(15px, 2.3em);
+    padding: 0.38em 1em;
+  }
+  header {
+    top: 4%;
+  }
+  footer {
+    bottom: 3%;
+  }
+  h1 {
+    font-size: 9.3em;
   }
 }

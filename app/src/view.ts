@@ -331,7 +331,10 @@ export class View {
       if (m.visible) {
         let q = i === g.seat ? p : car;
         m.position.set(q.x, 0, q.z);
-        m.rotation.y = -car.yaw;
+        m.rotation.y =
+          i === g.seat && !g.exchange
+            ? -T.MathUtils.lerp(car.previousYaw, car.yaw, mix)
+            : -car.yaw;
         m.rotation.z =
           i === g.seat
             ? (+g.keys.has("KeyD") - +g.keys.has("KeyA")) *

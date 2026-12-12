@@ -1,3 +1,5 @@
+import { drawMap } from "./radar";
+import { clock, landmarks } from "./district";
 import { FrameLimit, sizes, type Resolution } from "./graphics";
 import "./style.css";
 import "./style-extra.css";
@@ -134,6 +136,72 @@ function home() {
   menu.hidden = false;
   title();
 }
+function districtMap() {
+  suspend();
+  const free = g.cruise;
+  const buttons: [string, () => void][] = [["Resume", active]];
+  if (free) {
+    landmarks.forEach((l, i) =>
+      buttons.push([
+        l.name,
+        () => {
+          free.setRoute(i);
+          active();
+        },
+      ]),
+    );
+    if (free.destination)
+      buttons.push([
+        free.running ? "End night run" : "Clear route",
+        () => {
+          free.setRoute(null);
+          active();
+        },
+      ]);
+    buttons.push([
+      free.running ? "Restart night run" : "Start night run",
+      () => {
+        g.startDrive(true);
+        active();
+      },
+    ]);
+  }
+  if (g.stage === "ESCAPE" && g.gate < g.gateCount) {
+    buttons.push([
+      g.extended ? "Take pier shortcut" : "Route via South Quay",
+      () => {
+        g.toggleRoute();
+        active();
+      },
+    ]);
+  }
+  const info = free
+    ? "Pick a destination, or race from Mercer Auto through seven stops." +
+      (free.best ? " Best time " + clock(free.best) + "." : "")
+    : g.job +
+      (g.stage === "ESCAPE" && g.gate < g.gateCount
+        ? ". The longer South Quay route includes a free repair."
+        : "");
+  modal(
+    g.zone === "port" ? "District map" : "Floor plan",
+    '<canvas id="atlas" aria-label="North-up map of your location"></canvas><p>' +
+      info +
+      '</p><div class="legend"><b>▲</b> You &nbsp; <b>◆</b> Objective<br><b>●</b> Security &nbsp; <b>◆</b> ' +
+      (g.zone === "port" ? "Place" : "Option") +
+      "</div>",
+    buttons,
+  );
+  const atlas = el("atlas") as HTMLCanvasElement;
+  drawMap(atlas, g);
+  if (free) {
+    const items = dialog.querySelectorAll("button");
+    landmarks.forEach((l, i) => {
+      const b = items[i + 1];
+      b.onmouseenter = b.onfocus = () => drawMap(atlas, g, true, l);
+      b.onmouseleave = b.onblur = () => drawMap(atlas, g);
+    });
+  }
+}
 function help() {
   suspend();
   modal(
@@ -148,7 +216,14 @@ function help() {
         : ""),
     [
       ["Resume", active],
-      ["Retry checkpoint", retry],
+      [
+        g.cruise
+          ? g.cruise.running
+            ? "Restart night run"
+            : "Reset free drive"
+          : "Retry checkpoint",
+        retry,
+      ],
       ["Settings", options],
     ],
   );
@@ -159,7 +234,15 @@ function pause() {
   modal("Paused", "<p>" + g.job + "</p>", [
     ["Resume", active],
     ["Mission help", help],
-    ["Retry checkpoint", retry],
+    ["Map", districtMap],
+    [
+      g.cruise
+        ? g.cruise.running
+          ? "Restart night run"
+          : "Reset free drive"
+        : "Retry checkpoint",
+      retry,
+    ],
     ["Settings", options],
     ["Controls", controls],
     ["Main menu", home],
@@ -177,6 +260,7 @@ E          Interact / enter / exit
 Space      Brake / advance dialogue
 F / click  Tag visible security
 1 2 3      Choose terminal tile
+M          District map / floor plan
 H          Mission help
 P / Esc    Pause
 R          Retry checkpoint</p>`,
@@ -336,7 +420,7 @@ function finish() {
     ],
   );
 }
-async function start() {
+async function start(free = false, reset = false) {
   if (loading || started) return;
   loading = true;
   status.textContent = "Loading Port Meridian…";
@@ -375,7 +459,11 @@ async function start() {
     v.low = resolution === "low" || (resolution === "auto" && software);
     v.resize();
     g.debug = false;
-    g.start(state.save.check === "COMPLETE" ? fresh(true) : state.save);
+    if (free) g.startDrive();
+    else if (reset) {
+      g.start(fresh(state.save.paid));
+      g.checkpoint("BRIEFING");
+    } else g.start(state.save.check === "COMPLETE" ? fresh(true) : state.save);
     v.draw(g, 0, 0);
     started = true;
     status.textContent = state.warning;
@@ -428,19 +516,30 @@ function frame(now: number) {
   }
   if (g.failed) {
     suspend();
-    modal("Mission failed", "<p>" + g.failed + "</p>", [
-      ["Retry checkpoint", retry],
-      ["Main menu", home],
-    ]);
+    modal(
+      g.cruise ? "Drive ended" : "Mission failed",
+      "<p>" + g.failed + "</p>",
+      [
+        [
+          g.cruise
+            ? g.cruise.running
+              ? "Restart night run"
+              : "Reset free drive"
+            : "Retry checkpoint",
+          retry,
+        ],
+        ["Main menu", home],
+      ],
+    );
   } else if (g.stage === "COMPLETE") finish();
   else if (g.panel && !dialog.open) puzzle();
 }
 requestAnimationFrame(frame);
 el("new-game").onclick = () => {
-  state.save = fresh(state.save.paid);
-  void start();
+  void start(false, true);
 };
-el("start").onclick = start;
+el("start").onclick = () => start();
+el("drive").onclick = () => start(true);
 el("options").onclick = options;
 el("keys").onclick = controls;
 dialog.oncancel = (e) => {
@@ -451,7 +550,16 @@ dialog.oncancel = (e) => {
   else if (!g.failed && g.stage !== "COMPLETE") active();
 };
 addEventListener("keydown", (e) => {
-  if (e.repeat || fatal) return;
+  if (fatal || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (
+    started &&
+    !dialog.open &&
+    ["Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(
+      e.code,
+    )
+  )
+    e.preventDefault();
+  if (e.repeat || loading) return;
   if (import.meta.env.DEV && started && e.code === "F8") {
     suspend();
     modal(
@@ -468,6 +576,11 @@ addEventListener("keydown", (e) => {
     active();
     return;
   }
+  if (started && e.code === "KeyM" && !g.failed && g.stage !== "COMPLETE") {
+    if (el("atlas")) active();
+    else districtMap();
+    return;
+  }
   if (started && e.code === "KeyH" && !g.failed && g.stage !== "COMPLETE") {
     if (paused && dialog.querySelector("h2")?.textContent === "Mission help")
       active();
@@ -475,7 +588,13 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (dialog.open) {
-    if (e.target instanceof HTMLSelectElement) return;
+    if (
+      e.target instanceof HTMLSelectElement ||
+      (e.target instanceof HTMLInputElement &&
+        e.target.type === "range" &&
+        e.key.startsWith("Arrow"))
+    )
+      return;
     if (g?.failed && e.code === "KeyR") {
       retry();
       return;
@@ -533,6 +652,9 @@ function cycle(scope: HTMLElement, dir: number) {
   ]?.focus();
 }
 addEventListener("keyup", (e) => g?.keys.delete(e.code));
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && !paused) pause();
+});
 addEventListener("blur", () => {
   if (!paused) pause();
 });
@@ -549,8 +671,10 @@ addEventListener("mouseup", () => {
   g?.keys.delete("Mouse");
 });
 document.onpointerlockchange = () => {
-  if (document.pointerLockElement === canvas) locked = true;
-  else if (locked && !paused) {
+  if (document.pointerLockElement === canvas) {
+    if (paused || g?.panel) document.exitPointerLock?.();
+    else locked = true;
+  } else if (locked && !paused) {
     locked = false;
     pause();
   }

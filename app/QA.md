@@ -6,6 +6,16 @@
 
 Debian GNU/Linux 13.7 x86-64 cloud VM. lscpu reported AMD EPYC 9V45 96-Core Processor, five visible logical CPUs and a four-CPU quota. Memory cgroup limit 16 GiB. No /dev/dri. Node 24.22.3, npm 11.19.1. Browser tests used installed Debian Chromium 156.0.8078.79 and Playwright 1.66.0. The shared desktop Chrome instance had WebGL disabled and was also exercised by live keyboard control. Its exact version was not independently measured. No hardware inference from user-agent data.
 
+## South Quay and Free Drive
+
+[Map with directions](qa/route-v4.jpg) · [Night Market, scripted camera without HUD](qa/market-v4.jpg)
+
+The Pages build, TypeScript and 39 Node tests passed. The street centerlines in district.ts total 1,176 m, up from 388 m measured between the original four junctions. Length counts each section once and excludes building area. The original road loop remains open. Tests drove each straight section with the controller, checked all 30 ordered landmark pairs against building collisions and drove a full seven-stop trial using scripted steering. They also covered a trapped turn beside a wall, a tight gap between vehicles, light scrapes, short steering taps and an obstructed route by the seawall.
+
+Chromium automation on the production preview passed with `URL=http://127.0.0.1:3287 node tests/drive.mjs`. It starts with a saved laundry checkpoint, opens Free Drive, sets routes by button and canvas, accelerates, pauses a timed run, restarts, resumes the original story and checks that explicitly choosing New Mission survives reload. The development browser suite in tests/browser.mjs verified both getaway options, switched route via the map, finished the badge and five-gate path in 149.07 simulated seconds and the loading door and nine-gate path in 183.62 seconds. The saves credited 1,000,000 and 0 respectively. Pointer release, unavailable storage, missing model, software fallback and renderer failure checks passed. The browser suites write screenshots to qa/ in the working directory.
+
+These are automated tests with scripted placement and dialogue skips. The three new South Quay storefronts are exterior stops. No new hardware frame-rate test or independent human playthrough was performed. The older timings below are for earlier versions.
+
 ## Mission guidance, movement and rendering revision
 
 Rebuilt with the pinned lockfile via the Pages build script. TypeScript and 27 Node tests passed, including collision, disabled-car recovery, lane coverage, pose, route and contextual help cases. Chromium automation passed with both choices of entry and dialogue. Scripted completion times were 148.93 s and 149.18 s with dialogue skipped. The second run after reload left the one-time payment unchanged. Help opened and returned to a badge puzzle, identified the power switch during the outage and restored three guards on club retry. The first screenshot review exposed a clipped canvas map. Fixed its height initialization and added a browser assertion. Also tested pointer release, missing assets, unavailable storage, WebGL fallback and renderer failure. This run used accelerated simulation and dev placements. The exact point at which the player previously got stuck is unknown. There was no new unassisted human playthrough.

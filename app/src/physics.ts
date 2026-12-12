@@ -26,7 +26,9 @@ export const vehicle = (x: number, z: number, yaw = 0) => ({
   x,
   z,
   yaw,
+  previousYaw: yaw,
   speed: 0,
+  steering: 0,
   health: 100,
   impact: 0,
 });
@@ -53,7 +55,12 @@ function contact(p: Point, yaw: number, obstacles: Vehicle[], self?: Point) {
   function against(other: Point, w: number, d: number, angle: number) {
     const dx = p.x - other.x,
       dz = p.z - other.z;
-    if (Math.abs(dx) > w + d + 3 || Math.abs(dz) > w + d + 3) return;
+    // Walls are axis aligned. Avoid testing every long facade on each wheel turn.
+    if (
+      Math.abs(dx) > (angle ? w + d : w) + 3 ||
+      Math.abs(dz) > (angle ? w + d : d) + 3
+    )
+      return;
     const c = Math.cos(angle),
       s = Math.sin(angle);
     let depth = Infinity,
@@ -74,7 +81,11 @@ function contact(p: Point, yaw: number, obstacles: Vehicle[], self?: Point) {
       if (overlap <= 0) return;
       if (overlap < depth) {
         depth = overlap;
-        normal = pt(projection < 0 ? -x : x, projection < 0 ? -z : z);
+        normal = {
+          x: projection < 0 ? -x : x,
+          z: projection < 0 ? -z : z,
+          depth,
+        };
       }
     }
     return normal;
@@ -92,6 +103,25 @@ function contact(p: Point, yaw: number, obstacles: Vehicle[], self?: Point) {
 export function fits(p: Point, yaw: number, obstacles: Vehicle[] = []) {
   return !contact(p, yaw, obstacles, p);
 }
+// Rotating about the centre would swing the bumper through a close wall.
+// When steering away, pivot about that bumper instead. Never grant movement
+// through another obstacle or slide an already embedded vehicle across one.
+export function steer(c: Vehicle, yaw: number, obstacles: Vehicle[]) {
+  const hit = contact(c, yaw, obstacles, c);
+  if (hit) {
+    const outward = c.speed * (Math.sin(yaw) * hit.x - Math.cos(yaw) * hit.z);
+    if (outward <= 0 || hit.depth > 0.1 || !fits(c, c.yaw, obstacles)) return;
+    const correction = hit.depth + 0.0001;
+    const centre = pt(c.x + hit.x * correction, c.z + hit.z * correction);
+    if (
+      contact(centre, yaw, obstacles, c) ||
+      contact(centre, c.yaw, obstacles, c)
+    )
+      return;
+    Object.assign(c, centre);
+  }
+  c.yaw = yaw;
+}
 export function drive(
   c: Vehicle,
   dt: number,
@@ -100,6 +130,7 @@ export function drive(
   brake: boolean,
   obstacles: Vehicle[] = [],
 ) {
+  c.previousYaw = c.yaw;
   // The service brake takes priority even if the throttle is still held.
   const drag = brake ? 30 : gas * c.speed < 0 ? 17.5 : gas ? 0 : 4;
   c.speed = clamp(
@@ -109,10 +140,19 @@ export function drive(
     -8,
     24,
   );
-  const yaw =
-    c.yaw +
-    turn * dt * clamp(c.speed / 3, -1, 1) * (2.15 - 0.028 * Math.abs(c.speed));
-  if (turn && fits(c, yaw, obstacles)) c.yaw = yaw;
+  // Ramp keyboard taps to full lock over 120 ms. Centre as soon as the
+  // key is released so brief lane adjustments do not keep pulling sideways.
+  if (!turn || !c.speed || c.steering * turn < 0) c.steering = 0;
+  if (turn && c.speed) {
+    c.steering = clamp(c.steering + (turn * dt) / 0.12, -1, 1);
+    const yaw =
+      c.yaw +
+      c.steering *
+        dt *
+        clamp(c.speed / 3, -1, 1) *
+        (2.15 - 0.028 * Math.abs(c.speed));
+    steer(c, yaw, obstacles);
+  }
   const p = offset(c, c.speed * dt, c.yaw);
   c.impact = Math.max(0, c.impact - dt);
   const normal = contact(p, c.yaw, obstacles, c);
@@ -132,7 +172,9 @@ export function drive(
     !contact(slide, c.yaw, obstacles, c)
   ) {
     Object.assign(c, slide);
-    c.speed *= 1 - 3 * dt;
+    // Scale scrub by the share of speed lost into the wall. A shallow
+    // scrape should retain momentum; a sharper angle still slows the car.
+    c.speed -= Math.sign(c.speed) * impact * 5 * dt;
   } else {
     c.speed = impact > 2 ? c.speed * -0.16 : 0;
   }

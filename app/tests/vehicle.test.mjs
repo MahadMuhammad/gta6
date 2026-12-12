@@ -5,6 +5,7 @@ import { Game } from "../src/game.ts";
 import { drive, fits, occupied, vehicle } from "../src/physics.ts";
 import { fresh } from "../src/save.ts";
 import { clear, pt } from "../src/map.ts";
+import { streets } from "../src/district.ts";
 
 await R.init();
 const dt = 1 / 60;
@@ -129,5 +130,80 @@ test("escape gates accept the inside lane even at the waterfront corner", () => 
     g.p = pt(x, -63.6);
     g.updateMission(dt);
     assert.equal(g.gate, 3);
+  }
+});
+
+test("steering away from a flush wall pivots the overhang clear in either gear", () => {
+  for (const direction of [1, -1]) {
+    const c = vehicle(45.021, -55);
+    c.speed = direction * 7;
+    for (let i = 0; i < 36; i++) {
+      const yaw = c.yaw;
+      drive(c, dt, direction, 1, false);
+      assert.equal(c.previousYaw, yaw);
+      assert.ok(fits(c, c.yaw));
+    }
+    assert.ok(c.x > 46, `wall locked the steering while speed was ${c.speed}`);
+    assert.ok(c.yaw * direction > 0.4);
+  }
+});
+
+test("steering out from beside a parked car never moves the parked vehicle", () => {
+  const spare = vehicle(0, -37);
+  const c = vehicle(2.041, -37);
+  for (let i = 0; i < 35; i++) {
+    drive(c, dt, 1, 1, false, [spare, c]);
+    assert.ok(fits(c, c.yaw, [spare, c]));
+  }
+  assert.deepEqual(spare, vehicle(0, -37));
+  assert.ok(c.x > 2.72);
+});
+
+test("brushing a wall nearly parallel does not act like a full brake", () => {
+  const c = vehicle(45.058, -55, -0.015);
+  c.speed = 18;
+  for (let i = 0; i < 60; i++) {
+    drive(c, dt, 1, 0, false);
+    assert.ok(fits(c, c.yaw));
+  }
+  assert.equal(c.health, 100);
+  assert.ok(c.speed > 17);
+  assert.ok(c.z < -72);
+});
+
+test("a brief steering tap makes a smaller correction than sustained steering", () => {
+  const c = vehicle(0, -35);
+  c.speed = 15;
+  drive(c, dt, 1, 1, false);
+  const tap = c.yaw;
+  for (let i = 0; i < 10; i++) drive(c, dt, 1, 1, false);
+  assert.ok(tap > 0 && tap * 2 < c.yaw / 11);
+  const heading = c.yaw;
+  drive(c, dt, 1, 0, false);
+  assert.equal(c.yaw, heading);
+});
+
+test("steering correction cannot push the coupe into adjacent traffic", () => {
+  const c = vehicle(45.021, -55);
+  const spare = vehicle(47.062, -55);
+  c.speed = 4;
+  for (let i = 0; i < 25; i++) {
+    drive(c, dt, 1, 1, false, [c, spare]);
+    assert.ok(fits(c, c.yaw, [c, spare]));
+  }
+  assert.ok(c.z < -57);
+  assert.ok(Math.abs(c.x - 45.021) < 0.002);
+});
+
+test("the coupe can traverse each mapped street without clipping static obstacles", () => {
+  for (const [x, z, endX, endZ] of streets) {
+    const c = vehicle(x, z, Math.atan2(endX - x, z - endZ));
+    const arrived = () => Math.hypot(c.x - endX, c.z - endZ) <= 0.5;
+    for (let i = 0; i < 1200 && !arrived(); i++) {
+      drive(c, dt, 1, 0, false);
+      assert.equal(c.impact, 0);
+      assert.ok(fits(c, c.yaw));
+    }
+    assert.ok(arrived(), `blocked on road from ${x},${z} to ${endX},${endZ}`);
   }
 });

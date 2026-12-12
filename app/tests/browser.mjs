@@ -103,6 +103,14 @@ try {
   assert.equal(await p.evaluate(() => inspectGame().g.power), false);
   await jump("ESCAPE");
   await shot("escape");
+  await press("m");
+  await p.getByRole("button", { name: "Route via South Quay" }).click();
+  assert.equal(await p.evaluate(() => inspectGame().g.gateCount), 9);
+  await press("m");
+  await shot("detour");
+  await p.getByRole("button", { name: "Take pier shortcut" }).click();
+  assert.equal(await p.evaluate(() => inspectGame().g.gateCount), 5);
+
   await p.evaluate(() => {
     let g = inspectGame().g;
     g.interact();
@@ -158,7 +166,7 @@ try {
     const result = await p.evaluate(async (q) => {
       let { g } = inspectGame();
       const { route } = await import("/tests/run.mjs");
-      route(g, q, g.save.paid);
+      route(g, q, g.save.paid, !q);
       return {
         stage: g.stage,
         paid: g.save.paid,
@@ -166,10 +174,12 @@ try {
         quiet: g.save.quiet,
         t: g.time,
         decision: g.save.forgive,
+        gates: g.gate,
       };
     }, quiet);
     console.log(result);
     assert.equal(result.stage, "COMPLETE");
+    assert.equal(result.gates, quiet ? 5 : 9);
     assert.equal(result.earned, quiet ? 1000000 : 0);
     await see("Mission passed");
     if (quiet) {

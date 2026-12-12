@@ -4,7 +4,7 @@ await R.init();
 export function run(quiet = true) {
   return route(new Game(), quiet);
 }
-export function route(g, quiet = true, paid = false) {
+export function route(g, quiet = true, paid = false, south = false) {
   g.start({ ...g.save, check: "BRIEFING", paid });
   function go(s, n) {
     g.keys = new Set(s.split(" ").map((c) => "Key" + c));
@@ -52,33 +52,24 @@ export function route(g, quiet = true, paid = false) {
   g.choose(quiet ? 0 : 1);
   if (g.stage !== "ESCAPE") throw Error(g.stage);
   g.interact();
-  function driveTo(x, z) {
-    let last = Infinity;
-    for (let i = 0; i < 950; i++) {
-      let car = g.car,
-        dir = Math.atan2(x - car.x, car.z - z) - car.yaw;
-      let d = Math.hypot(car.x - x, car.z - z);
-      let diff = Math.atan2(Math.sin(dir), Math.cos(dir));
-      g.keys = new Set();
-      if (Math.abs(diff) > 0.018) g.keys.add(diff > 0 ? "KeyD" : "KeyA");
-      if (car.speed > Math.min(15, d * 1.6)) g.keys.add("Space");
-      else g.keys.add("KeyW");
-      g.tick(1 / 60);
-      if (d < 2 || (d > last && d < 5)) return;
-      last = d;
-    }
-    throw Error("Stuck " + JSON.stringify(g.car));
-  }
+  if (south) g.toggleRoute();
+  const driveTo = (x, z) => driveToward(g, x, z);
   driveTo(1, -122);
   driveTo(51, -122);
   driveTo(52, -54);
   driveTo(52, 20);
+  if (south) {
+    driveTo(52, 188);
+    driveTo(-60, 188);
+    driveTo(-60, 60);
+    driveTo(-60, 20);
+  }
   driveTo(0, 20);
   driveTo(-4, 1);
   g.keys = new Set(["Space"]);
   for (let i = 0; i < 34; i++) g.tick(1 / 60);
   g.interact();
-  if (g.gate !== 5) throw Error("gate " + g.gate);
+  if (g.gate !== g.gateCount) throw Error("gate " + g.gate);
   for (let i = 0; i < 120 && g.prompt !== "Enter Meridian"; i++) {
     g.yaw = Math.atan2(-7 - g.p.x, g.p.z - 1);
     go("W", 1);
@@ -108,4 +99,22 @@ export function route(g, quiet = true, paid = false) {
   if (g.stage !== "COMPLETE")
     throw Error("end " + JSON.stringify([g.stage, g.p, g.hp, g.prompt]));
   return g;
+}
+
+export function driveToward(g, x, z) {
+  let last = Infinity;
+  for (let i = 0; i < 1700; i++) {
+    let car = g.car,
+      dir = Math.atan2(x - car.x, car.z - z) - car.yaw;
+    let d = Math.hypot(car.x - x, car.z - z);
+    let diff = Math.atan2(Math.sin(dir), Math.cos(dir));
+    g.keys = new Set();
+    if (Math.abs(diff) > 0.018) g.keys.add(diff > 0 ? "KeyD" : "KeyA");
+    if (car.speed > Math.min(15, d * 1.6)) g.keys.add("Space");
+    else g.keys.add("KeyW");
+    g.tick(1 / 60);
+    if (d < 2 || (d > last && d < 5)) return;
+    last = d;
+  }
+  throw Error("Stuck " + JSON.stringify(g.car));
 }

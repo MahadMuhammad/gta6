@@ -52,9 +52,11 @@ async function maps(name: string) {
       );
       t.wrapS = t.wrapT = T.RepeatWrapping;
       t.repeat.set(
-        name === "asphalt_02" ? 10 : 5,
-        name === "asphalt_02" ? 25 : 7,
+        name === "asphalt_02" ? (128 * 10) / 68 : 5,
+        name === "asphalt_02" ? (327 * 25) / 159 : 7,
       );
+      if (name === "asphalt_02")
+        t.offset.set((-60 * 10) / 68, (-168 * 25) / 159);
       if (type === "diff") t.colorSpace = T.SRGBColorSpace;
       return t;
     }),

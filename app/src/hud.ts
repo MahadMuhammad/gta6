@@ -1,6 +1,7 @@
 import type { Game } from "./game";
 import type { View } from "./view";
 import { angle, dist, toward, clamp, places, ray, type Point } from "./map";
+import { clock, navigate } from "./district";
 import { radar } from "./radar";
 import { markers } from "./guidance";
 import { stages } from "./data";
@@ -45,20 +46,38 @@ export function display(
   if (g.stage === "ESCAPE" && !g.chasing && !car)
     hint = "E  Enter a car    •    Reach the pier before the tail closes in";
   radar(g, guide);
-  const { goal, extra } = markers(g);
-  let out = `<div class="mission"><small>NEON DEBT  /  ${String(stages.indexOf(g.stage)).padStart(2, "0")} • ${{ port: "Port Meridian", laundry: "Clean Data", lab: "Server hall", club: "Meridian Club" }[g.zone]}<b class="help-hint">H HELP</b></small><span>${g.job}</span></div>
+  const { goal: destination, extra } = markers(g);
+  const goal =
+    destination && guide && g.zone === "port"
+      ? navigate(g.p, destination)[0]
+      : destination;
+  const district =
+    g.zone === "port" && g.p.z > 12
+      ? "South Quay"
+      : {
+          port: "Port Meridian",
+          laundry: "Clean Data",
+          lab: "Server hall",
+          club: "Meridian Club",
+        }[g.zone];
+  let out = `<div class="mission"><small>${g.cruise ? "FREE DRIVE" : "NEON DEBT  /  " + String(stages.indexOf(g.stage)).padStart(2, "0")} • ${district}<b class="help-hint">H HELP</b></small><span>${g.job}</span></div>
  <div class="health"><small>Rae Mercer  + ${Math.max(0, g.hp)}</small>${bar(g.hp / 100)}</div>
  <div class="guide">${hint}</div>`;
+  if (g.cruise?.running)
+    out +=
+      '<div class="progress">NIGHT RUN • ' + clock(g.cruise.time) + "</div>";
   if (guide && goal)
     out += pin(
       goal,
-      (entry
-        ? "BADGE • "
-        : lab
-          ? "POWER • "
-          : chase && g.gate < 5 && g.car
-            ? g.gate + 1 + "/5 • "
-            : "") +
+      (goal !== destination
+        ? "TURN • "
+        : entry
+          ? "BADGE • "
+          : lab
+            ? "POWER • "
+            : chase && g.gate < g.gateCount && g.car
+              ? g.gate + 1 + "/" + g.gateCount + " • "
+              : "") +
         Math.ceil(dist(g.p, goal)) +
         " m",
       entry ? 1.65 : 2.26,

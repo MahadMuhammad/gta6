@@ -20,6 +20,12 @@ On WebGL, crowd-mesh.ts binds each person's rigid pieces to animated joints in o
 
 guidance.ts derives help, map destinations and route markers from current mission state. radar.ts updates a local map at most about 14 times per second during stable play. It intentionally shows players the positions of all active guards as an accessibility aid. NPCs receive no information from it. Opening help pauses the simulation and preserves pending choices.
 
+## Port Meridian navigation and side mode
+
+The main loop is joined to four southern blocks at Pier Avenue. district.ts declares seven street centerlines and six named stops. A small shortest-path search connects the driver and destination through junctions that share a road corridor and a clear line of sight. This is static navigation. Moving or parked cars can require the player to steer around them. The local map tracks the player and the paused map fits the whole area.
+
+Escape paths share the first four gates. Switching back to the shorter route after the split keeps only those shared gates. Reaching the club still requires the final approach and losing the tail. A Free Drive session uses the outdoor controller and an isolated Cruise instance. It skips the briefing, disallows story entry prompts and never writes a story checkpoint. The seven-stop trial uses simulation time, which stops in menus and can slow down when a frame exceeds the simulation catch-up limit. Times are local to the session.
+
 ## Flow
 
 | Stage | Entry and owned state | Accepted actions and exit | Cleanup and retry |
@@ -30,7 +36,7 @@ guidance.ts derives help, map destinations and route markers from current missio
 | ENTRY | Laundry staff and two doors | Complete shift colors or force loading, then use console, match symbols and choose actual weights | Replace laundry staff with hall. Retry at laundry |
 | TRANSFER | Save route flag, own console, progress, breaker, two three-person groups | Copy for 45 active seconds, manually restore power at half and clear both groups | Remove opponents from play when tagged out. Retry at transfer start |
 | REVEAL | Signed record and call | Hear or advance permission and choose a response | Preserve choice and drive. Retry from transfer |
-| ESCAPE | Save, reset hero and spare near laundry, start tail | Follow five approach radii in order, lose tail, return on foot through club entrance | Clear car control and swap crowd. Retry by laundry |
+| ESCAPE | Save, reset hero and spare near laundry, start tail | Follow five pier gates or nine South Quay gates in order, lose tail, return on foot through club entrance | Clear car control and swap crowd. Retry by laundry |
 | HANDOFF | Club crowd and Miles | Approach Miles, interact, advance dialogue, allow or skip his exit | Remove Miles before enabling combat. Retry from escape |
 | CLUB_ENCOUNTER | Save, three guards, fleeing guests, one party switch | Optional seven-second interruption. Resolve encounter, reach case and interact | No more spawns. Retry at club |
 | REWARD | Cash, backup and closing dialogue | Finish lines and explicitly confirm | Apply one local reward and completion together. Retry at club until confirmed |

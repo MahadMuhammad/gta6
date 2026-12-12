@@ -24,13 +24,19 @@ const bounds = (x: number, z: number) => [
 ];
 export const walls: Record<Zone, Wall[]> = {
   port: [
-    wall(-10, -51, 4, 170, 22),
-    wall(62, -51, 4, 170, 2),
+    wall(-10, -60.5, 4, 145, 22),
+    wall(62, 32.5, 4, 331, 2),
     wall(26, -133, 76, 4, 9),
-    wall(26, 30, 76, 4, 12),
+    wall(-4, 198, 132, 4, 12),
     wall(26, -51.5, 36, 127, 16),
     wall(58, -46, 4, 2, 1.5),
     ...streetColliders,
+    wall(-70, 104, 4, 188, 12),
+    wall(-38, 10, 60, 4, 12),
+    wall(-30, 60, 44, 64, 12),
+    wall(26, 60, 36, 64, 9),
+    wall(-30, 144, 44, 72, 8),
+    wall(26, 144, 36, 72, 12),
   ],
   laundry: [...bounds(9, 8), wall(0, -6, 5, 2, 2.5), wall(0, 0, 3, 4, 1.2)],
   lab: [
@@ -70,6 +76,14 @@ export const route = [
   pt(52, 20),
   pt(0, 20),
   places.club,
+];
+export const southRoute = [
+  ...route.slice(0, 4),
+  pt(52, 188),
+  pt(-60, 188),
+  pt(-60, 60),
+  pt(-60, 20),
+  ...route.slice(4),
 ];
 export function clear(p: Point, zone: Zone, r = 0.34) {
   return !walls[zone].some(

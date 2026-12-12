@@ -1,6 +1,6 @@
 # Grand Theft Model — Neon Debt
 
-A short, original 3D crime mission set on one flooded stretch of Port Meridian. Rae has a single evening to save the family garage. Pick an entrance, keep a transfer alive through a blackout, escape by the waterfront and settle up at Meridian.
+A short, original 3D crime mission set on the rain-soaked streets of Port Meridian. Rae has a single evening to save the family garage. Pick an entrance, keep a transfer alive through a blackout, escape by the waterfront and settle up at Meridian.
 
 ## Play
 
@@ -24,6 +24,14 @@ pnpm run preview -- --host 127.0.0.1 --port 4173
 
 Visit [localhost on port 4173](http://localhost:4173/). Serve dist at the web root. Run `pnpm run portable` to rebuild the standalone HTML. All formats run locally. Each origin has separate browser storage. No accounts, keys, analytics, live AI or backend.
 
+## South Quay
+
+Choose **Free Drive** to start in the coupe outside Mercer Auto. Press **M** to pause and preview directions to six destinations. Select a name on the map or use the buttons. Every destination is an exterior stop. To repair a damaged car, stop by the garage and press E. Choose **Start night run** to reset at the garage and race through seven stops. Your best time lasts for the current Free Drive session. R restarts the run or returns a roaming driver to the garage. Free Drive leaves your story checkpoint and payment alone.
+
+In the heist, use **M → Route via South Quay** during the escape for a longer drive and a free repair on the way back to the club. The original five-gate pier route is still available. R restarts the pursuit on the short route.
+
+[District map](qa/route-v4.jpg) · [Night Market](qa/market-v4.jpg)
+
 ## Video settings
 
 Select **Settings** on the title screen or while paused. Auto fits the viewport up to 1920 × 1080 and selects Performance for detected software rendering. Choose HD, QHD or 4K UHD for a fixed pixel budget up to 3840 × 2160. Smaller windows can supersample and non-widescreen windows keep their aspect. The Canvas fallback has a separate 896-pixel width ceiling.
@@ -42,10 +50,11 @@ The frame limit follows display refresh by default. You can cap rendering at 30,
 | Hold F or left click | Tag security in the forward arc. Face a visible guard and use cover to break contact |
 | 1–3, Tab or up/down and Enter | Use a panel or choose a response |
 | Esc or P | Pause. Settings include volume, music, subtitle size, waypoints, reduced flashes, camera shake and low resolution |
+| M | Open or close the district map or interior floor plan. The simulation pauses while it is open |
 | H | Pause and show help for the current step. H again resumes, including inside puzzles |
 | R | Restore the latest checkpoint. Use this if stranded or both cars are damaged |
 
-The north-up map shows your heading in white, the current objective in mint, optional actions in gold and security in red. The map appears while driving and inside buildings. Waypoint guidance in Settings controls both the map and floating objective markers.
+The north-up map shows your heading in white, the current objective in mint, optional actions in gold and security in red. The minimap follows Rae on foot and in a car, and shows the floor plan indoors. Waypoint guidance in Settings controls both the map and floating objective markers.
 
 Walk toward the red coupe. Stop next to the right-hand laundry sign about 84 m up the street. Inside, try the staff reader or force the loading door. In the server hall, use the aisles between cabinets to reach the power panel. After the transfer, finish the conversation before interacting. Follow each diamond through the waterfront bends. Keep moving to break contact. At the club, the party switch is beside the left bar. Look for the cash at the far booth.
 

@@ -1,6 +1,7 @@
+import { Cruise, landmarks } from "./district.ts";
 import { fresh, reward, type Save, type Check } from "./save.ts";
 import { actor, perceive, walk, type Person } from "./people.ts";
-import { route, ray, toward } from "./map.ts";
+import { route, southRoute, ray, toward } from "./map.ts";
 import { tune } from "./data.ts";
 
 import {
@@ -14,13 +15,42 @@ import {
   type Zone,
   type Point,
 } from "./map.ts";
-import { Motion, vehicle, drive, fits, occupied } from "./physics.ts";
+import { Motion, vehicle, drive, fits, steer, occupied } from "./physics.ts";
 import { crowd, bump, copy } from "./people.ts";
 import { jobs, stages, manifest, type Line, type Stage } from "./data.ts";
 export class Game {
   zone: Zone = "port";
   motion = new Motion(this.zone);
   stage: Stage = "BOOT";
+  cruise: Cruise | null = null;
+  private startedDriving = false;
+  private offeredRoute = false;
+  private noteOnceForTurn() {
+    if (this.offeredRoute) return;
+    this.offeredRoute = true;
+    this.note("Missed the turn? Press M for the South Quay route");
+  }
+  startDrive(run = false) {
+    const best = this.cruise?.best ?? 0;
+    // Keep the saved heist checkpoint isolated from the practice drive.
+    this.cruise = null;
+    this.start(fresh());
+    this.cruise = new Cruise();
+    this.cruise.best = best;
+    if (run) this.cruise.leg = 0;
+    this.lines = [];
+    this.stageTo("APPROACH");
+    this.cars = [vehicle(-60, 60, Math.PI), vehicle(3, -91)];
+    this.seat = this.lastCar = 0;
+    this.p = copy(this.cars[0]);
+    this.prev = copy(this.p);
+    this.yaw = this.heading = Math.PI;
+    this.note(
+      run
+        ? "Night run  •  Pass all seven stops"
+        : "M  District map  •  Choose a destination or start a night run",
+    );
+  }
   p = pt(-3, 7);
   prev = copy(this.p);
   yaw = 0;
@@ -102,6 +132,26 @@ export class Game {
   party = 0;
   used = false;
   gate = 0;
+  private south = false;
+  get getaway() {
+    return this.south ? southRoute : route;
+  }
+  get gateCount() {
+    return this.getaway.length - 1;
+  }
+  get extended() {
+    return this.south;
+  }
+  toggleRoute() {
+    if (this.stage !== "ESCAPE" || this.gate >= this.gateCount) return;
+    this.south = !this.south;
+    this.gate = Math.min(4, this.gate);
+    this.note(
+      this.south
+        ? "South Quay  •  Free repair at Mercer Auto"
+        : "Pier Avenue  •  Direct return",
+    );
+  }
   tail = vehicle(-3, -69);
   memory = 0;
   track = pt(0, -90);
@@ -136,11 +186,12 @@ export class Game {
       !this.car &&
       !this.cars[this.lastCar].health &&
       this.stage === "ESCAPE" &&
-      this.gate < 5
+      this.gate < this.gateCount
     );
   }
   get goal(): Point {
     const p = this.p;
+    if (this.cruise) return this.cruise.destination ?? p;
     switch (this.stage) {
       case "ENTRY":
         return this.zone === "lab" ? P.desk : P.badge;
@@ -151,13 +202,16 @@ export class Game {
           ? (this.cars
               .filter((c) => c.health)
               .sort((a, b) => dist(p, a) - dist(p, b))[0] ?? route[0])
-          : (route[this.gate] ?? P.club);
+          : (this.getaway[this.gate] ?? P.club);
       case "HANDOFF":
         return P.miles;
       case "CLUB_ENCOUNTER":
         return P.cash;
       default:
-        return this.seat < 0 && p.z > 2 && dist(p, this.cars[0]) < 12
+        return !this.startedDriving &&
+          this.seat < 0 &&
+          this.cars[0].health &&
+          dist(p, this.cars[0]) < 12
           ? this.cars[0]
           : P.laundry;
     }
@@ -167,9 +221,17 @@ export class Game {
       return this.exitSpot
         ? "Car disabled • E to leave or R to retry"
         : "Blocked exit • R to retry";
+    if (this.cruise && !this.car && this.cruise.running)
+      return "Enter a car to continue the night run";
+    if (this.cruise) return this.cruise.objective;
     if (this.needSpare) return "Take the other car or R to retry";
-    if (this.stage === "BRIEFING")
+    if (
+      this.stage === "BRIEFING" ||
+      (this.stage === "APPROACH" && this.goal === this.cars[0])
+    )
       return this.car ? "Reach Clean Data" : "Get to the red coupe";
+    if (this.car && Math.abs(this.car.speed) < 3 && !this.exitSpot)
+      return "Door blocked • move the car into open space";
     if (this.stage === "APPROACH" && this.car && dist(this.p, P.laundry) < 18)
       return "Brake near Clean Data • exit with E";
     if (this.stage === "APPROACH" && !this.car && dist(this.p, P.laundry) < 10)
@@ -196,19 +258,27 @@ export class Game {
           : "Defend the transfer";
     if (this.stage === "ESCAPE" && this.gate === 0 && !this.car)
       return "Take the coupe or the teal spare";
-    if (this.stage === "ESCAPE" && this.gate === 5 && this.memory)
+    if (this.stage === "ESCAPE" && this.gate === this.gateCount && this.memory)
       return "Break line of sight to enter the club";
-    if (this.stage === "ESCAPE" && this.gate === 5)
+    if (this.stage === "ESCAPE" && this.gate === this.gateCount)
       return this.car
         ? "Brake at Meridian • E to get out"
         : "Enter Meridian on foot • E";
+    if (this.stage === "ESCAPE" && this.south && this.gate >= 4)
+      return [
+        "Stay on the coast past the ferry terminal",
+        "Turn right at the harbor wall",
+        "Head north to Mercer Auto for repairs",
+        "Continue north to Pier Avenue",
+        "Turn right toward the club",
+      ][this.gate - 4];
     if (this.stage === "ESCAPE")
       return [
         "Take a car north to the service bend",
         "Turn right to the waterfront",
         "Stay straight past construction",
         "Follow the waterfront south",
-        "Turn right onto Pier Avenue",
+        "Right to the club • M for garage route",
         "Return to the Meridian Club",
       ][this.gate];
     if (this.stage === "CLUB_ENCOUNTER")
@@ -232,7 +302,7 @@ export class Game {
   private get exitSpot() {
     const car = this.car;
     if (!car) return;
-    const leftFirst = this.stage === "ESCAPE" && this.gate === 5;
+    const leftFirst = this.stage === "ESCAPE" && this.gate === this.gateCount;
     for (const direction of leftFirst ? [-1, 1, 0, 2] : [1, -1, 0, 2]) {
       const p = offset(
         car,
@@ -280,13 +350,23 @@ export class Game {
         return "Take cash & release backup";
       return "";
     }
+    if (
+      this.cruise &&
+      this.car &&
+      this.car.health < 100 &&
+      near(landmarks[0], 8) &&
+      Math.abs(this.car.speed) < 3
+    )
+      return "Repair at Mercer Auto";
+    if (this.cruise && !this.car)
+      return this.nearestVehicle >= 0 ? "Enter car" : "";
     if (this.car)
       return Math.abs(this.car.speed) < 3 && this.exitSpot
         ? "Exit vehicle"
         : "";
     if (
       this.stage === "ESCAPE" &&
-      this.gate === 5 &&
+      this.gate === this.gateCount &&
       this.memory === 0 &&
       near(P.club, 3)
     )
@@ -303,13 +383,18 @@ export class Game {
   }
   checkpoint(check: Check) {
     this.save.check = check;
-    if (!this.debug) this.store(this.save);
+    if (!this.debug && !this.cruise) this.store(this.save);
   }
   start(s = fresh()) {
+    this.cruise = null;
     this.save = { ...s };
     this.restore();
   }
   restore() {
+    if (this.cruise) {
+      this.startDrive(this.cruise.running);
+      return;
+    }
     const { save, store, debug, sound, log } = this;
     this.motion.world.free();
     Object.assign(this, new Game(), { save, store, debug, sound, log });
@@ -335,6 +420,7 @@ export class Game {
     }
   }
   enterLaundry() {
+    this.lines = [];
     this.stageTo("ENTRY");
     this.checkpoint("ENTRY");
     this.moveTo("laundry", pt(0, 6));
@@ -495,6 +581,12 @@ export class Game {
       }
       return;
     }
+    if (prompt === "Repair at Mercer Auto" && this.car) {
+      this.car.health = 100;
+      this.note("Mercer Auto • Back on the road");
+      this.sound("success");
+      return;
+    }
     if (this.car) {
       const spot = this.exitSpot;
       if (!spot) return;
@@ -515,6 +607,7 @@ export class Game {
       return;
     }
     if (prompt === "Enter Meridian") {
+      this.lines = [];
       this.stageTo("HANDOFF");
       this.moveTo("club", pt(0, 11));
       return;
@@ -526,6 +619,7 @@ export class Game {
     }
     this.seat = this.nearestVehicle;
     if (this.seat >= 0) {
+      this.startedDriving = true;
       this.exchangePoint = copy(this.p);
       this.lastCar = this.seat;
       const c = this.cars[this.seat];
@@ -545,6 +639,13 @@ export class Game {
     }
   }
   updateMission(dt: number) {
+    if (this.cruise) {
+      const event = this.cruise.advance(this.p, !!this.car?.health, dt);
+      if (event) {
+        this.note(event);
+        this.sound("success");
+      }
+    }
     if (this.stage === "TRANSFER") {
       if (this.power) {
         this.progress = clamp(this.progress + dt / tune.transfer);
@@ -590,22 +691,31 @@ export class Game {
           }
         } else this.memory = Math.max(0, this.memory - dt);
         const yaw = c.yaw + angle(toward(c, this.track) - c.yaw) * dt * 3;
-        if (fits(c, yaw, this.cars)) c.yaw = yaw;
+
         c.speed = Math.min(dist(c, this.track) * 1.5, 10.5);
+        steer(c, yaw, this.cars);
         const next = offset(c, c.speed * dt, c.yaw);
         if (fits(next, c.yaw, this.cars)) Object.assign(c, next);
         else c.speed = 0;
       }
+      if (!this.memory) c.speed = 0;
+      if (!this.south && this.gate === 4 && this.p.x > 44 && this.p.z > 38)
+        this.noteOnceForTurn();
       // Rectangular checkpoints cover the full road even when the driver
       // cuts the inside corner instead of crossing the waypoint centre.
-      const checkpoint = route[this.gate];
+      const checkpoint = this.getaway[this.gate];
       if (
-        this.gate < 5 &&
+        this.gate < this.gateCount &&
         Math.abs(this.p.x - checkpoint.x) < 11 &&
         Math.abs(this.p.z - checkpoint.z) < 11
       ) {
         this.gate++;
         this.sound("click");
+        if (this.south && this.gate === 7 && this.car && this.car.health > 0) {
+          this.car.health = 100;
+          this.note("Mercer Auto  •  Car repaired");
+          this.sound("success");
+        }
         if (this.gate === 2) this.say("wrong");
         if (this.gate === 3) this.say(this.save.forgive ? "friend" : "tense");
       }
